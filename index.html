@@ -4,60 +4,35 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>彩雲聖若瑟小學｜3D 虛擬校園導覽 2026–2027</title>
-  <meta name="description" content="立體微縮校園導覽：自由旋轉探索彩雲聖若瑟小學各樓層實景與特色用室，即時暢玩數學、STEAM、中華文化、常識及英語學科互動小遊戲！" />
+  <meta name="description" content="立體微縮校園導覽：自由旋轉或化身 3D 男學生漫遊彩雲聖若瑟小學各樓層實景與特色用室，即時暢玩數學、科學與歷史互動小遊戲！" />
   <meta name="theme-color" content="#e9f5f0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-  <!-- ================================================================
-       Open Graph / WhatsApp / Facebook 社群分享預覽設定
-       （上架至 GitHub Pages 後，WhatsApp 分享連結會自動顯示以下標題與校園封面圖）
-       ================================================================ -->
+  <!-- Open Graph / WhatsApp / Facebook 社群分享預覽設定 -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="zh_HK" />
   <meta property="og:site_name" content="彩雲聖若瑟小學 3D 虛擬校園" />
   <meta property="og:title" content="彩雲聖若瑟小學｜3D 虛擬校園導覽與學科小遊戲" />
-  <meta property="og:description" content="一鍵切換 G/F 至 6/F 分層透視，欣賞校園實景相片，並直達 STEAM、數學 3D 賽車、康雍乾歷史像素與英語等互動小遊戲！" />
+  <meta property="og:description" content="一鍵切換 G/F 至 6/F 分層透視，或化身 3D 男學生漫遊校園、欣賞實景相片並暢玩各科互動小遊戲！" />
   <meta property="og:url" content="https://cwsjlyl.github.io/scool_3D_tour_guide/" />
   <meta property="og:image" content="https://cwsjlyl.github.io/scool_3D_tour_guide/assets/photos/og-cover.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="彩雲聖若瑟小學｜3D 虛擬校園導覽" />
-  <meta name="twitter:description" content="探索微縮 3D 立體校舍，暢玩各科互動小遊戲！" />
+  <meta name="twitter:description" content="探索極致微縮 3D 立體校舍，化身學生漫遊校園與暢玩小遊戲！" />
   <meta name="twitter:image" content="https://cwsjlyl.github.io/scool_3D_tour_guide/assets/photos/og-cover.jpg" />
 
   <link rel="icon" type="image/png" href="assets/photos/cwsj-logo.png" />
 
-  <!-- Google Fonts：繁體中文圓潤優雅字體 + 英文現代幾何字體 -->
+  <!-- 預連線與模組預載（極速首屏啟動，無 Tailwind／GSAP 阻塞腳本） -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS CDN（零建置方案，方便 GitHub Pages 直接部署） -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            cwsj: {
-              mint: '#d7efe2',
-              sage: '#2e8b6f',
-              deep: '#1a4d3e',
-              warm: '#f7f3eb',
-              amber: '#e6943c',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- ES Module Import Map：官方穩定版 Three.js 與附加元件 -->
+  <!-- ES Module Import Map：僅載入官方穩定版 Three.js -->
   <script type="importmap">
     {
       "imports": {
@@ -67,264 +42,275 @@
     }
   </script>
 
-  <!-- GSAP 動畫庫（流暢鏡頭過渡、樓層分層淡出與 UI 動效） -->
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <link rel="modulepreload" href="js/main.js" />
+  <link rel="modulepreload" href="js/assetsPool.js" />
+  <link rel="modulepreload" href="js/models.js" />
+  <link rel="modulepreload" href="js/scene.js" />
+  <link rel="modulepreload" href="js/ui.js" />
 
-  <!-- 專案自訂磨砂玻璃與響應式樣式 -->
+  <!-- 純原生輕量磨砂玻璃與 iPad 優化樣式 -->
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="overflow-hidden select-none bg-[#e8f2ee] text-slate-800 antialiased">
+<body>
 
-  <!-- ================================================================
-       1. 質感載入畫面（Loading Overlay）
-       ================================================================ -->
-  <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-[#f2f9f5] via-[#fdfaf3] to-[#e4f2ec] transition-opacity duration-700">
-    <div class="glass-panel flex flex-col items-center rounded-3xl px-8 py-9 text-center shadow-2xl max-w-sm w-[88%]">
-      <div class="mb-4 flex h-20 w-32 items-center justify-center">
-        <img src="assets/photos/cwsj-logo.png" alt="彩雲聖若瑟小學校徽" class="max-h-full max-w-full object-contain drop-shadow-sm animate-float-slow" />
+  <!-- 1. 極速首屏載入畫面（Phase 1 完成立即淡出） -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="glass-panel loading-card">
+      <div class="loading-logo-wrap">
+        <img src="assets/photos/cwsj-logo.png" alt="彩雲聖若瑟小學校徽" class="loading-logo animate-float-slow" />
       </div>
-      <h1 class="text-xl font-extrabold tracking-wide text-cwsj-deep">彩雲聖若瑟小學</h1>
-      <p class="mt-1 text-xs font-medium tracking-wider text-slate-500">3D 虛擬校園導覽・2026–2027</p>
-
-      <div class="mt-6 w-full overflow-hidden rounded-full bg-emerald-950/10 h-2.5">
-        <div id="loading-progress-bar" class="h-full w-[12%] rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 transition-all duration-300"></div>
+      <h1 class="loading-title">彩雲聖若瑟小學</h1>
+      <p class="loading-subtitle">3D 虛擬校園導覽・2026–2027</p>
+      <div class="loading-track">
+        <div id="loading-progress-bar" class="loading-bar"></div>
       </div>
-      <p id="loading-status-text" class="mt-3 text-xs font-medium text-slate-600">正在建構微縮立體校舍與光影…</p>
+      <p id="loading-status-text" class="loading-status">正在啟動微縮 3D 校園引擎…</p>
     </div>
   </div>
 
-  <!-- ================================================================
-       2. WebGL 不支援時之友善降級介面（仍可瀏覽實景與進入小遊戲）
-       ================================================================ -->
-  <div id="webgl-fallback" class="hidden fixed inset-0 z-40 overflow-y-auto bg-gradient-to-b from-[#edf7f2] to-[#faf6ee] p-5 md:p-10">
-    <div class="mx-auto max-w-4xl">
-      <div class="glass-panel rounded-3xl p-6 md:p-8 shadow-xl mb-6 flex flex-col sm:flex-row items-center gap-5">
-        <img src="assets/photos/cwsj-logo.png" alt="CWSJ Logo" class="h-16 object-contain" />
-        <div class="text-center sm:text-left">
-          <h2 class="text-xl font-bold text-cwsj-deep">彩雲聖若瑟小學｜校園導覽（2D 相容模式）</h2>
-          <p class="mt-1 text-sm text-slate-600">
+  <!-- 2. WebGL 不支援時之 2D 相容模式 -->
+  <div id="webgl-fallback" class="webgl-fallback hidden">
+    <div class="fallback-container">
+      <div class="glass-panel fallback-header">
+        <img src="assets/photos/cwsj-logo.png" alt="CWSJ Logo" class="fallback-logo" />
+        <div>
+          <h2 class="fallback-title">彩雲聖若瑟小學｜校園導覽（2D 相容模式）</h2>
+          <p class="fallback-desc">
             您的裝置或瀏覽器目前未啟用 WebGL 3D 加速，已自動切換至高速 2D 導覽模式，您仍可瀏覽全部樓層實景相片並暢玩所有學科小遊戲！
           </p>
         </div>
       </div>
-      <div id="fallback-room-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div id="fallback-room-grid" class="fallback-grid"></div>
     </div>
   </div>
 
-  <!-- ================================================================
-       3. Three.js 3D 畫布與浮動用室標籤層
-       ================================================================ -->
-  <main id="canvas-wrapper" class="relative h-[100dvh] w-screen overflow-hidden">
-    <div id="three-container" class="absolute inset-0 h-full w-full touch-none"></div>
-    <!-- 3D 螢幕投影浮動標籤層（點擊標籤亦可直接聚焦用室） -->
-    <div id="pin-layer" class="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-label="校園用室標記"></div>
+  <!-- 3. Three.js 3D 畫布與浮動用室標籤層 -->
+  <main id="canvas-wrapper" class="canvas-wrapper">
+    <div id="three-container" class="three-container"></div>
+    <div id="pin-layer" class="pin-layer" aria-label="校園用室標記"></div>
   </main>
 
-  <!-- ================================================================
-       4. 頂部導覽列（品牌標誌 + 實用工具按鈕）
-       ================================================================ -->
-  <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-start justify-between gap-2 p-3 sm:p-4 safe-top">
-    <!-- 左上角：學校品牌資訊卡片 -->
-    <div class="pointer-events-auto glass-panel flex items-center gap-2.5 sm:gap-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-lg max-w-[66vw] sm:max-w-md">
-      <img src="assets/photos/cwsj-logo.png" alt="彩雲聖若瑟小學校徽" class="h-9 w-auto sm:h-11 shrink-0 object-contain" />
-      <div class="min-w-0">
-        <div class="flex items-center gap-1.5">
-          <h1 class="truncate text-sm sm:text-base font-extrabold tracking-wide text-cwsj-deep">彩雲聖若瑟小學</h1>
-          <span class="hidden sm:inline-flex items-center rounded-full bg-emerald-600/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800">2026–27</span>
+  <!-- 4. 頂部導覽列（品牌標誌 + 學生漫遊按鈕 + 工具列，全面適配 iPad 44px+ 觸控區） -->
+  <header class="top-header safe-top">
+    <div class="glass-panel brand-card">
+      <img src="assets/photos/cwsj-logo.png" alt="彩雲聖若瑟小學校徽" class="brand-logo" />
+      <div class="brand-text">
+        <div class="brand-title-row">
+          <h1 class="brand-title">彩雲聖若瑟小學</h1>
+          <span class="year-badge">2026–27</span>
         </div>
-        <p id="active-floor-subtitle" class="truncate text-[11px] sm:text-xs font-medium text-slate-600">校園全景鳥瞰・點擊校舍或標籤探索</p>
+        <p id="active-floor-subtitle" class="brand-subtitle">校園全景鳥瞰・點擊校舍或標籤探索</p>
       </div>
     </div>
 
-    <!-- 右上角：快捷功能按鈕群組 -->
-    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+    <div class="header-actions">
+      <!-- 化身 3D 男學生漫遊校園按鈕 -->
+      <button id="btn-toggle-walk" type="button" class="glass-btn walk-toggle-btn" title="化身男學生漫遊校園" aria-pressed="false">
+        <img src="assets/photos/student-avatar.webp" alt="" class="walk-avatar-icon" />
+        <span id="walk-btn-label" class="walk-btn-label">學生漫遊</span>
+      </button>
+
       <!-- 用室快速清單與搜尋 -->
-      <button id="btn-open-directory" type="button" class="glass-btn flex items-center gap-1.5 rounded-2xl px-3 py-2.5 sm:px-3.5 text-xs sm:text-sm font-bold text-cwsj-deep shadow-md" title="用室清單與搜尋" aria-label="開啟用室快速清單">
-        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <button id="btn-open-directory" type="button" class="glass-btn action-btn" title="用室清單與搜尋" aria-label="開啟用室快速清單">
+        <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
         </svg>
-        <span class="hidden md:inline">用室清單</span>
+        <span class="btn-label-md">用室清單</span>
       </button>
 
       <!-- 重設視角 -->
-      <button id="btn-reset-camera" type="button" class="glass-btn flex items-center gap-1.5 rounded-2xl p-2.5 sm:px-3.5 text-xs sm:text-sm font-bold text-slate-700 shadow-md" title="重設全景視角" aria-label="重設全景視角">
-        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <button id="btn-reset-camera" type="button" class="glass-btn action-btn" title="重設全景視角" aria-label="重設全景視角">
+        <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
         </svg>
-        <span class="hidden lg:inline">重設視角</span>
+        <span class="btn-label-lg">重設視角</span>
       </button>
 
-      <!-- 背景音樂靜音切換（內建輕柔校園環境音效，並預留 MP3 音檔接口） -->
-      <button id="btn-toggle-bgm" type="button" class="glass-btn flex items-center justify-center rounded-2xl p-2.5 text-slate-700 shadow-md" title="切換背景音樂" aria-label="切換背景音樂" aria-pressed="false">
-        <svg id="icon-bgm-off" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <!-- 背景音樂切換 -->
+      <button id="btn-toggle-bgm" type="button" class="glass-btn icon-only-btn" title="切換背景音樂" aria-label="切換背景音樂" aria-pressed="false">
+        <svg id="icon-bgm-off" class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
           <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
         </svg>
-        <svg id="icon-bgm-on" class="hidden h-4 w-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <svg id="icon-bgm-on" class="icon-sm icon-emerald hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
         </svg>
       </button>
 
       <!-- 新手操作指引 -->
-      <button id="btn-open-help" type="button" class="glass-btn flex items-center justify-center rounded-2xl p-2.5 text-slate-700 shadow-md" title="操作指引" aria-label="顯示操作指引">
-        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <button id="btn-open-help" type="button" class="glass-btn icon-only-btn" title="操作指引" aria-label="顯示操作指引">
+        <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       </button>
     </div>
   </header>
 
-  <!-- ================================================================
-       5. 樓層切換控制面板（電腦／iPad 靠左直排電梯面板；手機靠底橫排）
-       ================================================================ -->
-  <nav id="floor-dock" aria-label="樓層分層透視切換" class="fixed z-20 bottom-3 left-3 right-3 md:bottom-auto md:right-auto md:left-4 md:top-1/2 md:-translate-y-1/2 safe-bottom">
-    <div class="glass-panel rounded-2xl p-1.5 sm:p-2 shadow-xl">
-      <div class="hidden md:block text-center text-[10px] font-bold tracking-widest text-slate-400 uppercase pb-1.5 pt-0.5">樓層</div>
-      <div id="floor-buttons" class="flex md:flex-col items-center gap-1 overflow-x-auto no-scrollbar">
-        <!-- 由 js/ui.js 動態生成 -->
-      </div>
+  <!-- 5. 樓層切換控制面板（iPad/桌面靠左直排電梯；手機靠底橫排） -->
+  <nav id="floor-dock" aria-label="樓層分層透視切換" class="floor-dock safe-bottom">
+    <div class="glass-panel floor-dock-inner">
+      <div class="floor-dock-title">樓層</div>
+      <div id="floor-buttons" class="floor-buttons no-scrollbar"></div>
     </div>
   </nav>
 
-  <!-- 底部精簡樓層簡介浮條（僅桌面／iPad 顯示，不遮擋 3D 校舍） -->
-  <div id="floor-info-pill" class="hidden md:flex pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-20 items-center gap-2.5 glass-panel rounded-full px-4 py-2 shadow-lg max-w-xl">
-    <span id="floor-info-dot" class="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-    <span id="floor-info-text" class="truncate text-xs font-semibold text-slate-700">瀏覽彩雲聖若瑟小學七層主校舍與戶外設施</span>
+  <!-- 底部樓層簡介浮條（桌面／iPad 顯示） -->
+  <div id="floor-info-pill" class="glass-panel floor-info-pill">
+    <span id="floor-info-dot" class="floor-info-dot"></span>
+    <span id="floor-info-text" class="floor-info-text">瀏覽彩雲聖若瑟小學七層主校舍與戶外設施</span>
   </div>
 
-  <!-- ================================================================
-       6. 用室資訊磨砂玻璃彈窗（桌面／iPad 右側滑入；手機底部抽屜）
-       ================================================================ -->
-  <aside id="room-panel" class="room-panel fixed z-30 right-0 bottom-0 left-0 md:left-auto md:top-20 md:right-4 md:bottom-4 md:w-[390px] lg:w-[420px] flex flex-col rounded-t-3xl md:rounded-3xl glass-panel-strong shadow-2xl max-h-[82dvh] md:max-h-none overflow-hidden" aria-hidden="true">
-    <!-- 手機版頂部拖曳指示條 -->
-    <div class="md:hidden flex justify-center pt-2.5 pb-1">
-      <div class="h-1.5 w-11 rounded-full bg-slate-400/40"></div>
+  <!-- 5B. 【學生漫遊模式 HUD】iPad 虛擬搖桿 + 自動感應進入用室快捷提示條 -->
+  <div id="walk-hud" class="walk-hud hidden">
+    <!-- 左下角：iPad / 觸控螢幕雙指友善虛擬搖桿 -->
+    <div id="walk-joystick-zone" class="walk-joystick-zone safe-bottom" aria-label="男學生移動搖桿">
+      <div id="walk-joystick" class="walk-joystick glass-panel">
+        <span class="joy-arrow joy-up">▲</span>
+        <span class="joy-arrow joy-down">▼</span>
+        <span class="joy-arrow joy-left">◀</span>
+        <span class="joy-arrow joy-right">▶</span>
+        <div id="walk-joystick-knob" class="walk-joystick-knob">
+          <img src="assets/photos/student-avatar.webp" alt="" class="joy-knob-img" />
+        </div>
+      </div>
+      <div class="walk-hint-chip">拖曳搖桿・點地行走・WASD</div>
     </div>
 
-    <!-- 標題與關閉列 -->
-    <div class="flex items-start justify-between gap-3 px-5 pt-3 md:pt-5 pb-3 border-b border-slate-900/10">
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-1.5 mb-1">
-          <span id="room-floor-badge" class="inline-flex items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm">4/F</span>
-          <span id="room-code-badge" class="inline-flex items-center rounded-full bg-slate-900/8 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">404–405 室</span>
-          <span id="room-category-badge" class="inline-flex items-center rounded-full bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">創科旗艦室</span>
-        </div>
-        <h2 id="room-title" class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">用室名稱</h2>
+    <!-- 中下角：自動偵測男學生所在用室提示卡片 -->
+    <div id="walk-room-banner" class="walk-room-banner glass-panel-strong hidden">
+      <div class="walk-room-info">
+        <span class="walk-room-tag">🎒 正身處用室</span>
+        <strong id="walk-room-name" class="walk-room-name">特大有蓋操場</strong>
       </div>
-      <div class="flex items-center gap-1 shrink-0">
-        <button id="btn-share-room" type="button" class="rounded-xl p-2 text-slate-500 hover:bg-slate-900/5 hover:text-emerald-700 transition" title="複製此用室連結以分享至 WhatsApp" aria-label="分享用室連結">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <button id="btn-walk-inspect-room" type="button" class="walk-inspect-btn">
+        查看實景與小遊戲
+      </button>
+    </div>
+  </div>
+
+  <!-- 6. 用室資訊磨砂玻璃卡片（iPad/桌面右側滑入；手機底部抽屜） -->
+  <aside id="room-panel" class="room-panel glass-panel-strong" aria-hidden="true">
+    <div class="sheet-handle-wrap">
+      <div class="sheet-handle"></div>
+    </div>
+
+    <div class="room-panel-header">
+      <div class="room-header-meta">
+        <div class="room-badges">
+          <span id="room-floor-badge" class="badge badge-floor">4/F</span>
+          <span id="room-code-badge" class="badge badge-code">404–405 室</span>
+          <span id="room-category-badge" class="badge badge-cat">創科旗艦室</span>
+        </div>
+        <h2 id="room-title" class="room-title">用室名稱</h2>
+      </div>
+      <div class="room-header-btns">
+        <button id="btn-share-room" type="button" class="panel-icon-btn" title="複製此用室連結以分享" aria-label="分享用室連結">
+          <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
           </svg>
         </button>
-        <button id="btn-close-room" type="button" class="rounded-xl p-2 text-slate-500 hover:bg-slate-900/5 hover:text-slate-900 transition" title="關閉用室詳情" aria-label="關閉用室詳情">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+        <button id="btn-close-room" type="button" class="panel-icon-btn" title="關閉用室詳情" aria-label="關閉用室詳情">
+          <svg class="icon-md" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
     </div>
 
-    <!-- 可捲動內容區：實景相片輪播 + 特色簡介 + 學科小遊戲挑戰 -->
-    <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4 custom-scrollbar">
-      <!-- 實景相片輪播畫廊 -->
-      <div id="room-gallery" class="relative overflow-hidden rounded-2xl bg-slate-900/5 shadow-inner group">
-        <div class="aspect-[4/3] w-full overflow-hidden bg-slate-200/70">
-          <img id="gallery-image" src="" alt="用室實景相片" loading="lazy" class="h-full w-full object-cover cursor-zoom-in transition duration-500" />
+    <div class="room-panel-body custom-scrollbar">
+      <!-- 按需載入實景相片輪播畫廊（含骨架屏 Skeleton） -->
+      <div id="room-gallery" class="room-gallery">
+        <div class="gallery-frame">
+          <div id="gallery-skeleton" class="gallery-skeleton"></div>
+          <img id="gallery-image" alt="用室實景相片" class="gallery-image" />
         </div>
-        <!-- 放大圖示提示 -->
-        <button id="btn-zoom-photo" type="button" class="absolute top-2.5 right-2.5 rounded-full bg-slate-900/55 p-2 text-white backdrop-blur-md hover:bg-slate-900/75 transition" title="點擊放大相片" aria-label="放大相片">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <button id="btn-zoom-photo" type="button" class="gallery-zoom-btn" title="點擊放大相片" aria-label="放大相片">
+          <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
           </svg>
         </button>
-        <!-- 左右切換按鈕 -->
-        <button id="gallery-prev" type="button" class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-1.5 text-slate-800 shadow-md backdrop-blur hover:bg-white transition" aria-label="上一張相片">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <button id="gallery-prev" type="button" class="gallery-nav gallery-prev hidden" aria-label="上一張相片">
+          <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </button>
-        <button id="gallery-next" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-1.5 text-slate-800 shadow-md backdrop-blur hover:bg-white transition" aria-label="下一張相片">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <button id="gallery-next" type="button" class="gallery-nav gallery-next hidden" aria-label="下一張相片">
+          <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
           </svg>
         </button>
-        <!-- 相片說明與分頁圓點 -->
-        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/35 to-transparent px-3.5 pb-2.5 pt-6 flex items-end justify-between gap-2">
-          <p id="gallery-caption" class="text-xs font-medium text-white/95 leading-snug"></p>
-          <div id="gallery-dots" class="flex items-center gap-1.5 shrink-0 pb-0.5"></div>
+        <div class="gallery-caption-bar">
+          <p id="gallery-caption" class="gallery-caption"></p>
+          <div id="gallery-dots" class="gallery-dots"></div>
         </div>
       </div>
 
-      <!-- 學科互動小遊戲專屬卡片（若該用室設定了小遊戲即顯示） -->
-      <div id="room-game-card" class="hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-sky-600 p-4 text-white shadow-lg">
-        <div class="flex items-center justify-between gap-2 mb-1.5">
-          <span id="room-game-subject" class="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-sm">🎮 學科小遊戲</span>
-          <span class="text-[11px] font-semibold text-emerald-100">互動挑戰</span>
+      <!-- 學科互動小遊戲專屬卡片 -->
+      <div id="room-game-card" class="room-game-card hidden">
+        <div class="game-card-top">
+          <span id="room-game-subject" class="game-subject-pill">🎮 學科小遊戲</span>
+          <span class="game-card-label">互動挑戰</span>
         </div>
-        <h3 id="room-game-title" class="text-base font-extrabold leading-snug">遊戲名稱</h3>
-        <p id="room-game-desc" class="mt-1 text-xs text-white/90 leading-relaxed"></p>
-        <div class="mt-3.5 flex items-center gap-2">
-          <button id="btn-launch-game" type="button" class="flex-1 flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-emerald-800 shadow-md hover:bg-emerald-50 active:scale-[0.98] transition">
-            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+        <h3 id="room-game-title" class="game-card-title">遊戲名稱</h3>
+        <p id="room-game-desc" class="game-card-desc"></p>
+        <div class="game-card-actions">
+          <button id="btn-launch-game" type="button" class="game-launch-btn">
+            <svg class="icon-sm" fill="currentColor" viewBox="0 0 24 24">
               <path d="M8 5v14l11-7z" />
             </svg>
-            <span>進入學科小遊戲挑戰</span>
+            <span id="btn-launch-game-text">進入學科小遊戲挑戰</span>
           </button>
-          <a id="btn-launch-game-newtab" href="#" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-white/18 p-2.5 text-white hover:bg-white/28 transition" title="在新分頁開啟遊戲" aria-label="在新分頁開啟遊戲">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <a id="btn-launch-game-newtab" href="#" target="_blank" rel="noopener noreferrer" class="game-newtab-btn" title="在新分頁開啟遊戲" aria-label="在新分頁開啟遊戲">
+            <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
             </svg>
           </a>
         </div>
       </div>
 
-      <!-- 用室詳細文字介紹 -->
-      <div>
-        <h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase mb-1.5">用室簡介</h3>
-        <p id="room-description" class="text-sm leading-relaxed text-slate-700"></p>
+      <!-- 用室介紹 -->
+      <div class="room-section">
+        <h3 class="section-label">用室簡介</h3>
+        <p id="room-description" class="room-desc"></p>
       </div>
 
-      <!-- 亮點特色標籤 -->
-      <div id="room-highlights-wrap">
-        <h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase mb-2">空間特色</h3>
-        <div id="room-highlights" class="flex flex-wrap gap-1.5"></div>
+      <!-- 特色標籤 -->
+      <div id="room-highlights-wrap" class="room-section">
+        <h3 class="section-label">空間特色</h3>
+        <div id="room-highlights" class="chip-wrap"></div>
       </div>
 
       <!-- 同層其他用室快捷切換 -->
-      <div id="room-siblings-wrap" class="pt-1 border-t border-slate-900/10">
-        <h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase mb-2">同層探索</h3>
-        <div id="room-siblings" class="flex flex-wrap gap-1.5"></div>
+      <div id="room-siblings-wrap" class="room-section section-divider">
+        <h3 class="section-label">同層探索</h3>
+        <div id="room-siblings" class="chip-wrap"></div>
       </div>
     </div>
   </aside>
 
-  <!-- ================================================================
-       7. 用室快速清單與搜尋側邊抽屜（Directory Drawer）
-       ================================================================ -->
-  <div id="directory-backdrop" class="hidden fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-[2px] transition-opacity"></div>
-  <aside id="directory-drawer" class="directory-drawer fixed top-0 right-0 bottom-0 z-40 w-[90vw] max-w-md glass-panel-strong shadow-2xl flex flex-col" aria-hidden="true">
-    <div class="flex items-center justify-between px-5 pt-5 pb-3 border-b border-slate-900/10">
+  <!-- 7. 用室快速清單與搜尋側邊抽屜 -->
+  <div id="directory-backdrop" class="modal-backdrop hidden"></div>
+  <aside id="directory-drawer" class="directory-drawer glass-panel-strong" aria-hidden="true">
+    <div class="drawer-header">
       <div>
-        <h2 class="text-lg font-extrabold text-cwsj-deep">校園用室快速指南</h2>
-        <p class="text-xs text-slate-500">搜尋任何課室、特別室或學科小遊戲</p>
+        <h2 class="drawer-title">校園用室快速指南</h2>
+        <p class="drawer-sub">搜尋任何課室、特別室或 8 個學科小遊戲</p>
       </div>
-      <button id="btn-close-directory" type="button" class="rounded-xl p-2 text-slate-500 hover:bg-slate-900/5 hover:text-slate-900 transition" aria-label="關閉用室清單">
-        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+      <button id="btn-close-directory" type="button" class="panel-icon-btn" aria-label="關閉用室清單">
+        <svg class="icon-md" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
     </div>
 
-    <!-- 搜尋輸入框與分類篩選 -->
-    <div class="px-5 py-3 space-y-2.5 border-b border-slate-900/10">
-      <div class="relative">
-        <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+    <div class="drawer-controls">
+      <div class="search-box">
+        <svg class="search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
         </svg>
-        <input id="directory-search" type="search" placeholder="輸入關鍵字（例如：STEAM、圖書館、數學、307）…" class="w-full rounded-xl border border-slate-300/70 bg-white/80 pl-10 pr-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20" />
+        <input id="directory-search" type="search" placeholder="搜尋課室、特別室或小遊戲（例如：2A、6C、祈禱室）…" class="search-input" />
       </div>
-      <div id="directory-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <div id="directory-filters" class="filter-row no-scrollbar">
         <button data-filter="all" type="button" class="filter-chip active">全部用室</button>
         <button data-filter="game" type="button" class="filter-chip">🎮 含互動小遊戲</button>
         <button data-filter="special" type="button" class="filter-chip">特色專室</button>
@@ -332,122 +318,102 @@
       </div>
     </div>
 
-    <!-- 用室清單列表 -->
-    <div id="directory-list" class="flex-1 overflow-y-auto px-4 py-3 space-y-2 custom-scrollbar">
-      <!-- 由 js/ui.js 動態渲染 -->
-    </div>
+    <div id="directory-list" class="directory-list custom-scrollbar"></div>
   </aside>
 
-  <!-- ================================================================
-       8. 全螢幕學科小遊戲 Iframe 播放器（Game Hub Modal）
-       ================================================================ -->
-  <div id="game-modal" class="hidden fixed inset-0 z-50 flex flex-col bg-slate-950/92 backdrop-blur-md">
-    <!-- 頂部控制列 -->
-    <div class="flex items-center justify-between gap-2 bg-slate-900/95 px-3 sm:px-5 py-2.5 border-b border-white/10 safe-top">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <button id="btn-close-game" type="button" class="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs sm:text-sm font-bold text-white shadow hover:bg-emerald-500 active:scale-95 transition shrink-0">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+  <!-- 8. 全螢幕學科小遊戲 Iframe 播放器 -->
+  <div id="game-modal" class="game-modal hidden">
+    <div class="game-modal-bar safe-top">
+      <div class="game-bar-left">
+        <button id="btn-close-game" type="button" class="game-back-btn">
+          <svg class="icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
           <span>返回虛擬校園</span>
         </button>
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span id="game-modal-subject" class="hidden sm:inline-block rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">學科</span>
-            <h2 id="game-modal-title" class="truncate text-sm sm:text-base font-bold text-white">學科小遊戲</h2>
+        <div class="game-bar-info">
+          <div class="game-bar-title-row">
+            <span id="game-modal-subject" class="game-bar-subject">學科</span>
+            <h2 id="game-modal-title" class="game-bar-title">學科小遊戲</h2>
           </div>
-          <p id="game-modal-room" class="truncate text-[11px] text-slate-400">彩雲聖若瑟小學</p>
+          <p id="game-modal-room" class="game-bar-room">彩雲聖若瑟小學</p>
         </div>
       </div>
-
-      <div class="flex items-center gap-1.5 shrink-0">
-        <a id="game-modal-newtab" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20 transition" title="若遊戲無法在視窗內顯示，請點此在新分頁開啟">
-          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-          </svg>
-          <span class="hidden sm:inline">在新分頁開啟</span>
-        </a>
-      </div>
+      <a id="game-modal-newtab" href="#" target="_blank" rel="noopener noreferrer" class="game-bar-newtab" title="在新分頁開啟遊戲">
+        <svg class="icon-xs" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+        </svg>
+        <span class="btn-label-sm">在新分頁開啟</span>
+      </a>
     </div>
 
-    <!-- Iframe 遊戲載入舞台 -->
-    <div class="relative flex-1 w-full bg-slate-950">
-      <!-- 載入中動畫（遊戲載入完成後自動隱藏） -->
-      <div id="game-loading" class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/90 text-white px-6 text-center">
-        <div class="h-12 w-12 rounded-full border-4 border-emerald-400/30 border-t-emerald-400 animate-spin mb-4"></div>
-        <p class="text-sm font-bold">正在啟動學科小遊戲…</p>
-        <p class="mt-1.5 text-xs text-slate-400 max-w-xs">3D 校園已自動暫停渲染以確保遊戲流暢運行。若畫面未能載入，可點選右上角「在新分頁開啟」。</p>
+    <div class="game-stage">
+      <div id="game-loading" class="game-loading">
+        <div class="spinner"></div>
+        <p class="game-loading-title">正在啟動學科小遊戲…</p>
+        <p class="game-loading-sub">3D 校園已自動暫停渲染以節省 iPad 電量並確保遊戲流暢。若無法顯示請點右上角「在新分頁開啟」。</p>
       </div>
-
       <iframe
         id="game-iframe"
         src="about:blank"
         title="學科互動小遊戲"
-        class="h-full w-full border-0 bg-slate-950"
+        class="game-iframe"
         allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope"
         allowfullscreen
       ></iframe>
     </div>
   </div>
 
-  <!-- ================================================================
-       9. 高清相片放大燈箱（Lightbox）
-       ================================================================ -->
-  <div id="lightbox-modal" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/90 p-4 backdrop-blur-md">
-    <button id="btn-close-lightbox" type="button" class="absolute top-4 right-4 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25 transition" aria-label="關閉相片預覽">
-      <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+  <!-- 9. 高清相片放大燈箱 -->
+  <div id="lightbox-modal" class="lightbox-modal hidden">
+    <button id="btn-close-lightbox" type="button" class="lightbox-close" aria-label="關閉相片預覽">
+      <svg class="icon-md" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
       </svg>
     </button>
-    <img id="lightbox-image" src="" alt="放大預覽" class="max-h-[82dvh] max-w-[94vw] rounded-2xl object-contain shadow-2xl" />
-    <p id="lightbox-caption" class="mt-3 text-sm font-medium text-white/90 text-center"></p>
+    <img id="lightbox-image" alt="放大實景相片" class="lightbox-img" />
+    <p id="lightbox-caption" class="lightbox-caption"></p>
   </div>
 
-  <!-- ================================================================
-       10. 新手手勢操作指引彈窗（首次進入自動顯示，關閉後寫入 localStorage）
-       ================================================================ -->
-  <div id="onboarding-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
-    <div class="glass-panel-strong w-full max-w-md rounded-3xl p-6 sm:p-7 shadow-2xl text-center">
-      <div class="mx-auto mb-3 flex h-14 w-24 items-center justify-center">
-        <img src="assets/photos/cwsj-logo.png" alt="CWSJ Logo" class="max-h-full max-w-full object-contain" />
+  <!-- 10. 新手操作指引（iPad + 桌面 + 學生漫遊模式介紹） -->
+  <div id="onboarding-modal" class="onboarding-modal hidden">
+    <div class="glass-panel-strong onboarding-card">
+      <div class="onboarding-head">
+        <img src="assets/photos/student-avatar.webp" alt="彩雲小同學" class="onboarding-avatar" />
+        <h2 class="onboarding-title">歡迎來到彩雲聖若瑟 3D 校園！</h2>
+        <p class="onboarding-sub">自由瀏覽立體微縮校舍，或化身小同學親身漫遊</p>
       </div>
-      <h2 class="text-xl font-extrabold text-cwsj-deep">歡迎蒞臨彩雲聖若瑟 3D 校園</h2>
-      <p class="mt-1 text-xs sm:text-sm text-slate-600">用指尖或滑鼠輕鬆探索七層微縮校舍與學科小遊戲</p>
-
-      <div class="mt-5 grid grid-cols-3 gap-2.5 text-left">
-        <div class="rounded-2xl bg-white/75 p-3 text-center shadow-sm border border-white">
-          <div class="mx-auto mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 text-lg">👆</div>
-          <p class="text-xs font-bold text-slate-800">單指拖曳</p>
-          <p class="mt-0.5 text-[11px] text-slate-500">360° 旋轉視角</p>
+      <div class="onboarding-tips">
+        <div class="tip-item">
+          <span class="tip-icon">👆</span>
+          <div>
+            <strong>旋轉與縮放</strong>
+            <p>單指拖曳旋轉、雙指開合縮放，點擊任意用室或浮動標籤即可欣賞實景相片。</p>
+          </div>
         </div>
-        <div class="rounded-2xl bg-white/75 p-3 text-center shadow-sm border border-white">
-          <div class="mx-auto mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-700 text-lg">🤏</div>
-          <p class="text-xs font-bold text-slate-800">雙指／滾輪</p>
-          <p class="mt-0.5 text-[11px] text-slate-500">縮放校舍細節</p>
+        <div class="tip-item">
+          <span class="tip-icon">🏢</span>
+          <div>
+            <strong>分層透視檢視</strong>
+            <p>點選樓層電梯面板（G/F–6/F），上層校舍平滑掀開，清楚瀏覽每間用室微縮內裝。</p>
+          </div>
         </div>
-        <div class="rounded-2xl bg-white/75 p-3 text-center shadow-sm border border-white">
-          <div class="mx-auto mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700 text-lg">🎮</div>
-          <p class="text-xs font-bold text-slate-800">點擊用室</p>
-          <p class="mt-0.5 text-[11px] text-slate-500">睇實景玩遊戲</p>
+        <div class="tip-item">
+          <span class="tip-icon">🎒</span>
+          <div>
+            <strong>化身 3D 男學生漫遊＋學科小遊戲</strong>
+            <p>點右上角「學生漫遊」即可在 iPad 上用虛擬搖桿控制男學生走遍各層與暢玩 8 款學科小遊戲！</p>
+          </div>
         </div>
       </div>
-
-      <p class="mt-4 rounded-xl bg-emerald-50/90 px-3 py-2 text-xs text-emerald-900 font-medium">
-        💡 小貼士：點擊畫面上的「樓層按鈕」可透視各層室內平面佈局！
-      </p>
-
-      <button id="btn-start-tour" type="button" class="mt-5 w-full rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-3 text-sm font-extrabold text-white shadow-lg hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98] transition">
-        開始探索虛擬校園
-      </button>
+      <button id="btn-start-tour" type="button" class="onboarding-cta">開始探索虛擬校園</button>
     </div>
   </div>
 
-  <!-- ================================================================
-       11. 輕量提示氣泡（Toast）
-       ================================================================ -->
-  <div id="toast" class="pointer-events-none fixed bottom-20 md:bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-4 opacity-0 rounded-full bg-slate-900/90 px-4 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-md transition-all duration-300"></div>
+  <!-- 11. 輕量提示浮標（Toast） -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- 應用程式主入口模組 -->
+  <!-- 主應用程式模組入口 -->
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
     "圖則比例基準": "依《學校圖則.pdf》（AB/5221 GP008–GP015，1m = 0.72 Three.js 單位）還原真實開間、進深與樓層高度（G/F 3.45m、1/F 禮堂層 4.30m、2/F–6/F 3.20m）；用室名稱與用途嚴格對應《2627學校平面圖_new.pdf》。",
     "如何新增或修改用室": "在 rooms 陣列中新增或編輯物件，填寫 id、floorId、code、name、bounds（x/z/w/d 3D 空間位置）與 description 即可。",
     "如何替換實景相片": "將壓縮後的 WebP/JPG 相片放入 assets/photos/，再修改對應用室的 photos 陣列路徑。",
-    "如何替換小遊戲網址": "修改對應用室中的 game.gameUrl，openMode 可設為 'embed'（校內全螢幕 Iframe 遊玩）或 'newTab'（直接另開新分頁）。若用室沒有小遊戲，將 game 設為 null 即可。"
+    "如何替換小遊戲網址": "修改對應用室中的 game.gameUrl，openMode 可設為 'embed'（校內全螢幕 Iframe 遊玩）或 'newTab'（直接另開新分頁，適合 Google Sites 等外部平台）。若用室沒有小遊戲，將 game 設為 null 即可。"
   },
   "school": {
     "name": "彩雲聖若瑟小學",
@@ -13,6 +13,7 @@
     "academicYear": "2026–2027",
     "tagline": "篤信基督・愛主愛人 — 探索立體微縮校園與學科互動小遊戲",
     "logo": "assets/photos/cwsj-logo.png",
+    "studentAvatar": "assets/photos/student-avatar.webp",
     "exteriorPhoto": "assets/photos/campus-exterior.webp",
     "defaultCamera": {
       "position": [25, 22, 33],
@@ -44,7 +45,7 @@
       "height": 2.3,
       "accentColor": "#5b8fd9",
       "corridorPhoto": "assets/photos/corridor-6f.webp",
-      "summary": "設有 5C、5D、6A–6C 高小課室，以及 601、606 多用途活動室（桌遊空間）。",
+      "summary": "設有 5C、5D、6A–6C 高小課室（6C 內設康雍乾盛世歷史小遊戲），以及 601、606 桌遊活動室。",
       "camera": {
         "position": [6.5, 34.5, 23.5],
         "target": [2.0, 15.4, -0.6]
@@ -59,7 +60,7 @@
       "height": 2.3,
       "accentColor": "#4ea898",
       "corridorPhoto": "assets/photos/corridor-5f.webp",
-      "summary": "設有 3A–3C、4B–4C 及 5A–5B 課室，明亮開揚的學習空間。",
+      "summary": "設有 3A–3C、4B–4C 及 5A–5B 課室，匯聚 3D 海洋探索館及四年級科學小遊戲。",
       "camera": {
         "position": [6.5, 32.2, 23.5],
         "target": [2.0, 13.1, -0.6]
@@ -104,7 +105,7 @@
       "height": 2.3,
       "accentColor": "#d97a96",
       "corridorPhoto": "assets/photos/corridor-2f.webp",
-      "summary": "充滿彩虹壁畫氣息的樓層，設有蒙德里安風格 202 視藝室、201 文書助理辦公室、1A–2B 及 4A 課室，後方為禮堂天台平台。",
+      "summary": "設有蒙德里安風格 202 視藝室、201 文書助理辦公室及 1A–2B、4A 課室（2A、2B、4A 內設互動小遊戲）。",
       "camera": {
         "position": [6.5, 25.3, 23.5],
         "target": [2.0, 6.2, -0.6]
@@ -134,7 +135,7 @@
       "height": 2.5,
       "accentColor": "#e08d42",
       "corridorPhoto": "assets/photos/gf-covered-playground.webp",
-      "summary": "包含正門及詢問處、配備四線紅磚跑道的特大有蓋操場、寧靜祈禱室、家長資源室及戶外籃球場。",
+      "summary": "包含正門及詢問處、配備四線紅磚跑道及數學賽車遊戲的特大有蓋操場、位於兩者之間的寧靜祈禱室及家長資源室。",
       "camera": {
         "position": [6.5, 20.5, 24.5],
         "target": [1.0, 0.8, -0.5]
@@ -164,24 +165,24 @@
       "id": "gf-covered-playground",
       "floorId": "GF",
       "code": "G/F 操場",
-      "name": "有蓋操場",
+      "name": "特大有蓋操場",
       "category": "sports",
       "categoryLabel": "體育及活動",
       "featuredInOverview": true,
       "color": "#c95f44",
       "floorColor": "#8b4538",
       "bounds": { "x": -4.5, "z": -0.8, "w": 12.2, "d": 13.6 },
-      "description": "貫通主校舍前後的寬敞全天候有蓋操場！鋪設防滑磚紅色四線跑道（1–4 號跑道），設有電子顯示幕小舞台與長椅，無論晴雨都能舉行早會、體適能訓練及校園嘉年華。",
-      "highlights": ["四線防滑運動跑道", "全天候特大有蓋空間", "LED 顯示舞台及集隊場地"],
+      "description": "貫通主校舍前後的寬敞全天候特大有蓋操場！鋪設防滑磚紅色四線跑道（1–4 號跑道），設有電子顯示幕小舞台與長椅，並可在跑道上暢玩刺激的數學科 3D 乘數衝鋒車遊戲！",
+      "highlights": ["四線防滑運動跑道", "全天候特大有蓋空間", "數學科 3D 乘數衝鋒車"],
       "photos": [
         { "url": "assets/photos/gf-covered-playground.webp", "caption": "配有四線黃色跑道標線的寬闊有蓋操場" },
         { "url": "assets/photos/campus-exterior.webp", "caption": "鄰近戶外籃球場與校舍前庭" }
       ],
       "game": {
-        "title": "校園健康衛生像素大冒險",
-        "subject": "常識／健康教育",
-        "description": "在可愛的像素校園中完成日常衛生與健康小任務，成為彩雲健康小先鋒！（如需更換網址，請修改 campusData.json 的 gameUrl）",
-        "gameUrl": "https://cwsjlyl.github.io/cwsj-hygiene-pixel/",
+        "title": "數學科 3D 乘數衝鋒車",
+        "subject": "數學科",
+        "description": "在跑道上駕駛 3D 賽車全速衝刺，即時搶答乘數題目加速超車，挑戰全校最高分！",
+        "gameUrl": "https://cwsjlyl.github.io/math-kart-mp/",
         "openMode": "embed"
       }
     },
@@ -195,8 +196,8 @@
       "featuredInOverview": false,
       "color": "#c9a0dc",
       "floorColor": "#c99668",
-      "bounds": { "x": 4.0, "z": 3.55, "w": 4.4, "d": 4.8 },
-      "description": "恬靜莊嚴又充滿童趣溫馨的天主教靈修空間！白色磚紋主牆高掛木十字架與鮮花祭台，配以暖木地板、粉彩小圓凳、聖人畫像牆與彩虹抱枕休憩座，讓師生靜心祈禱反思。",
+      "bounds": { "x": 3.45, "z": -4.6, "w": 3.4, "d": 5.6 },
+      "description": "坐落於特大有蓋操場右上角、連接正門詢問處與有蓋操場之間的恬靜天主教靈修空間！白色磚紋主牆高掛木十字架與鮮花祭台，配以暖木地板、粉彩小圓凳、聖人畫像牆與彩虹抱枕休憩座。",
       "highlights": ["白磚祭台與木十字架", "粉彩靈修小圓凳區", "聖人畫像牆與感恩角落"],
       "photos": [
         { "url": "assets/photos/gf-prayer-room.webp", "caption": "恬靜溫馨的校園祈禱室" }
@@ -213,7 +214,7 @@
       "featuredInOverview": true,
       "color": "#f3a65e",
       "floorColor": "#d6d9dc",
-      "bounds": { "x": 9.85, "z": -4.2, "w": 9.4, "d": 7.4 },
+      "bounds": { "x": 10.0, "z": -4.2, "w": 9.0, "d": 7.4 },
       "description": "彩雲聖若瑟小學的迎賓大堂與詢問處！設有主保聖若瑟像壁龕、兩側玻璃榮譽獎盃櫃、弧形接待櫃檯及「四十五載顯承擔・篤信力學創未來」主題展板，熱情迎接每一位來賓。",
       "highlights": ["主保聖若瑟像與獎盃櫃", "弧形訪客詢問處", "校園榮譽與核心價值展板"],
       "photos": [
@@ -271,8 +272,8 @@
       "color": "#c95b6b",
       "floorColor": "#c9a374",
       "bounds": { "x": -4.2, "z": -3.85, "w": 16.0, "d": 8.2 },
-      "description": "樓高 4.3 米的宏偉學校大禮堂！鋪設附羽毛球場標線的實木地板，西端設有大型舞台，高掛「愛主愛人・篤信力學」金字校訓、酒紅與寶藍雙層絲絨布幕、巨型 LED 螢幕及合唱階梯。",
-      "highlights": ["4.3 米高樓底實木大禮堂", "紅藍布幕舞台與巨型 LED 屏", "室內羽毛球場及典禮場地"],
+      "description": "樓高 4.3 米的宏偉學校大禮堂！鋪設附羽毛球場標線的實木地板，西端設有大型舞台，高掛「愛主愛人・篤信力學」金字校訓、酒紅與寶藍雙層絲絨布幕、燈光桁架、巨型 LED 螢幕及合唱階梯。",
+      "highlights": ["4.3 米高樓底實木大禮堂", "紅藍布幕舞台與燈光桁架", "室內羽毛球場及典禮場地"],
       "photos": [
         { "url": "assets/photos/1f-hall.webp", "caption": "宏偉典雅的學校禮堂與舞台實景" },
         { "url": "assets/photos/corridor-1f.webp", "caption": "一樓榮譽獎盃櫃與積木校徽牆" }
@@ -340,7 +341,7 @@
       "name": "107 英語室",
       "category": "special",
       "categoryLabel": "語文特別室",
-      "featuredInOverview": true,
+      "featuredInOverview": false,
       "color": "#f28b50",
       "floorColor": "#dfdcd3",
       "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
@@ -350,13 +351,7 @@
         { "url": "assets/photos/1f-107-english.webp", "caption": "色彩繽紛的 107 英語室" },
         { "url": "assets/photos/corridor-1f.webp", "caption": "一樓校舍走廊實景" }
       ],
-      "game": {
-        "title": "英語互動闖關大挑戰",
-        "subject": "英國語文科",
-        "description": "考驗英語詞彙與句式運用，邊玩邊提升英文表達能力！（可自由替換為 p1english 或其他英語遊戲連結）",
-        "gameUrl": "https://cwsjlyl.github.io/p5english/",
-        "openMode": "embed"
-      }
+      "game": null
     },
     {
       "id": "2f-206-2b",
@@ -365,22 +360,22 @@
       "name": "206 課室（2B）",
       "category": "classroom",
       "categoryLabel": "標準課室",
-      "featuredInOverview": false,
+      "featuredInOverview": true,
       "color": "#89c958",
       "floorColor": "#5c7ca8",
       "bounds": { "x": -12.34, "z": 3.9, "w": 5.15, "d": 4.4 },
-      "description": "二年級 2B 班課室，採用清新草綠色學生桌椅、深藍色班級壁報板與電子互動教學大屏，助同學在互動合作中探索自然與生活知識。",
-      "highlights": ["2B 班專屬課室", "草綠小組協作課桌椅", "電子互動教學大屏"],
+      "description": "二年級 2B 班課室，採用清新草綠色學生桌椅、深藍色班級壁報板與電子互動教學大屏，讓同學透過「種字小園丁」科學互動遊戲探索植物成長奧秘。",
+      "highlights": ["2B 班專屬課室", "草綠小組協作課桌椅", "二年級科學：種字小園丁"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "草綠桌椅與藍地板標準課室實景" },
         { "url": "assets/photos/corridor-2f.webp", "caption": "二樓繽紛彩虹走廊" }
       ],
       "game": {
-        "title": "小二四季探索小遊戲",
-        "subject": "常識／科學科",
-        "description": "跟著四季更迭探索大自然奧秘，認識春、夏、秋、冬的氣候與生活智慧！",
-        "gameUrl": "https://cwsjlyl.github.io/P2-four-seasons-game/",
-        "openMode": "embed"
+        "title": "種字小園丁（二年級科學）",
+        "subject": "小學科學科",
+        "description": "化身二年級小園丁，探索種子發芽與植物成長所需的條件與趣味互動挑戰！",
+        "gameUrl": "https://sites.google.com/g.cwsj.edu.hk/science/%E4%BA%8C%E5%B9%B4%E7%B4%9A/%E7%A8%AE%E5%AD%97%E5%B0%8F%E5%9C%92%E4%B8%81?authuser=0",
+        "openMode": "newTab"
       }
     },
     {
@@ -390,17 +385,23 @@
       "name": "205 課室（2A）",
       "category": "classroom",
       "categoryLabel": "標準課室",
-      "featuredInOverview": false,
+      "featuredInOverview": true,
       "color": "#94cf65",
       "floorColor": "#5c7ca8",
       "bounds": { "x": -7.02, "z": 3.9, "w": 5.15, "d": 4.4 },
-      "description": "二年級 2A 班課室，採光充沛並配以靈活分組課桌椅及大型互動電子螢幕，讓初小課堂充滿笑聲與啟發。",
-      "highlights": ["2A 班專屬課室", "互動電子白板", "二樓彩虹走廊相連"],
+      "description": "二年級 2A 班課室，採光充沛並配以靈活分組課桌椅及大型互動電子螢幕，讓初小同學在趣味四季探索小遊戲中認識大自然變化。",
+      "highlights": ["2A 班專屬課室", "互動電子白板", "小二四季探索小遊戲"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" },
         { "url": "assets/photos/corridor-2f.webp", "caption": "二樓繽紛彩虹走廊" }
       ],
-      "game": null
+      "game": {
+        "title": "小二四季探索小遊戲",
+        "subject": "小學科學／常識科",
+        "description": "跟著四季更迭探索大自然奧秘，認識春、夏、秋、冬的氣候與生活智慧！",
+        "gameUrl": "https://cwsjlyl.github.io/P2-four-seasons-game/",
+        "openMode": "embed"
+      }
     },
     {
       "id": "2f-204-1b",
@@ -447,7 +448,7 @@
       "name": "202 視藝室",
       "category": "arts",
       "categoryLabel": "藝術創作",
-      "featuredInOverview": true,
+      "featuredInOverview": false,
       "color": "#e65b6c",
       "floorColor": "#d7dce0",
       "bounds": { "x": 7.45, "z": -4.85, "w": 4.6, "d": 6.2 },
@@ -484,18 +485,18 @@
       "name": "207 課室（4A）",
       "category": "classroom",
       "categoryLabel": "標準課室",
-      "featuredInOverview": false,
+      "featuredInOverview": true,
       "color": "#5aa6e0",
       "floorColor": "#5c7ca8",
       "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
-      "description": "位於東翼新翼二樓的 4A 班課室，空間開揚寬敞、推窗見綠，讓四年級同學在舒適環境中主動探究地球科學與人文知識。",
-      "highlights": ["4A 班專屬課室", "科學探究互動課堂", "東翼開揚景觀"],
+      "description": "位於東翼新翼二樓的 4A 班課室，空間開揚寬敞、推窗見綠，讓四年級同學在舒適環境中主動探究 3D 地球科學與人文知識。",
+      "highlights": ["4A 班專屬課室", "小四 3D 地球探索之旅", "東翼開揚景觀"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "明亮整潔的標準課室" }
       ],
       "game": {
         "title": "小四 3D 地球探索之旅",
-        "subject": "科學／常識科",
+        "subject": "小學科學／常識科",
         "description": "轉動立體 3D 地球，探索大洲、海洋與自然奇觀的互動地理科學挑戰！",
         "gameUrl": "https://cwsjlyl.github.io/p4-earth-explorer-3d/",
         "openMode": "embed"
@@ -548,19 +549,13 @@
       "color": "#4ca3dd",
       "floorColor": "#7d8fa8",
       "bounds": { "x": 9.85, "z": -4.85, "w": 9.4, "d": 6.2 },
-      "description": "打通兩間特大課室的陽光圖書館！以「閱堅毅・讀未來」為主題，配備黃、粉紅、翠綠與米色花朵造型閱讀桌、森林小樹造型矮書架及紫色電腦檢索櫃，窗外翠綠山景相伴。",
+      "description": "打通兩間特大課室的陽光圖書館！以「閱堅毅・讀未來」為主題，配備黃、粉紅、翠綠與米色花朵造型閱讀桌、森林小樹造型矮書架、復古閱讀檯燈及紫色電腦檢索櫃，窗外翠綠山景相伴。",
       "highlights": ["彩色花朵造型閱讀桌", "小樹主題開放式書架", "雙開間綠意窗景閱讀區"],
       "photos": [
         { "url": "assets/photos/3f-301-library.webp", "caption": "色彩溫馨的 301–302 校園圖書館" },
         { "url": "assets/photos/corridor-3f.webp", "caption": "三樓圖書館外走廊與還書箱" }
       ],
-      "game": {
-        "title": "3D 海洋探索館",
-        "subject": "跨學科閱讀與科探",
-        "description": "從圖書館出發潛入 3D 立體海底世界，認識奇妙海洋生態與保育知識！",
-        "gameUrl": "https://cwsjlyl.github.io/ocean-hybrid-3d/",
-        "openMode": "embed"
-      }
+      "game": null
     },
     {
       "id": "3f-307-chinese-culture",
@@ -569,7 +564,7 @@
       "name": "307 華彩軒",
       "category": "special",
       "categoryLabel": "中華文化室",
-      "featuredInOverview": true,
+      "featuredInOverview": false,
       "color": "#c9653d",
       "floorColor": "#d7bc95",
       "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
@@ -578,13 +573,7 @@
       "photos": [
         { "url": "assets/photos/3f-307-chinese-culture.webp", "caption": "同學於 307 華彩軒專注練習書法" }
       ],
-      "game": {
-        "title": "最後的皇朝：康雍乾盛世（像素版）",
-        "subject": "中華歷史與文化",
-        "description": "穿越歷史長河，以生動像素冒險探索清代康雍乾時期的文化、治理與歷史故事！",
-        "gameUrl": "https://cwsjlyl.github.io/qing-shengshi-pixel/",
-        "openMode": "embed"
-      }
+      "game": null
     },
     {
       "id": "4f-406-multipurpose",
@@ -621,13 +610,7 @@
         { "url": "assets/photos/4f-404-steam-room.webp", "caption": "設備先進的 404–405 STEAM ROOM" },
         { "url": "assets/photos/corridor-4f.webp", "caption": "四樓翠綠主題走廊" }
       ],
-      "game": {
-        "title": "STEAM 創客挑戰：蒼藍核心（Project X-Core）",
-        "subject": "STEAM 創科／編程",
-        "description": "踏入科幻像素世界展開 STEAM 創客動作冒險，體驗校本編程與遊戲設計的無限可能！（可隨時於 campusData.json 替換連結）",
-        "gameUrl": "https://cwsjlyl.github.io/project-x-core/",
-        "openMode": "embed"
-      }
+      "game": null
     },
     {
       "id": "4f-403-art-gallery",
@@ -745,22 +728,22 @@
       "code": "504 室",
       "name": "504 課室（3A）",
       "category": "classroom",
-      "categoryLabel": "數學及課室",
+      "categoryLabel": "標準課室",
       "featuredInOverview": true,
-      "color": "#f0a04b",
+      "color": "#2ca8c9",
       "floorColor": "#5c7ca8",
       "bounds": { "x": -1.7, "z": 3.9, "w": 5.15, "d": 4.4 },
-      "description": "三年級 3A 班課室！融入趣味電子數學遊戲與課堂即時競賽，讓乘數與數理思維變得刺激好玩！",
-      "highlights": ["3A 班專屬課室", "電子互動數學競賽", "草綠小組課桌椅"],
+      "description": "三年級 3A 班課室！融入跨學科 3D 海洋探索館互動學習體驗，帶同學潛入海底世界認識海洋生態與保育知識！",
+      "highlights": ["3A 班專屬課室", "3D 海洋探索館", "草綠小組課桌椅"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "寬敞明亮的標準課室" },
         { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊實景" }
       ],
       "game": {
-        "title": "數學科 3D 乘數衝鋒車",
-        "subject": "數學科",
-        "description": "駕駛 3D 賽車全速衝刺，即時搶答乘數題目加速超車，挑戰全校最高分！",
-        "gameUrl": "https://cwsjlyl.github.io/math-kart-mp/",
+        "title": "3D 海洋探索館",
+        "subject": "小學科學／生態探索",
+        "description": "潛入 3D 立體海底世界，認識奇妙海洋生物、珊瑚礁生態與海洋保育知識！",
+        "gameUrl": "https://cwsjlyl.github.io/ocean-hybrid-3d/",
         "openMode": "embed"
       }
     },
@@ -790,17 +773,23 @@
       "name": "502 課室（4C）",
       "category": "classroom",
       "categoryLabel": "標準課室",
-      "featuredInOverview": false,
+      "featuredInOverview": true,
       "color": "#7ec4b5",
       "floorColor": "#5c7ca8",
       "bounds": { "x": 7.45, "z": -4.85, "w": 4.6, "d": 6.2 },
-      "description": "四年級 4C 班課室，背靠翠綠山景，環境寧靜清幽，讓同學投入多元探究與閱讀學習。",
-      "highlights": ["4C 班專屬課室", "綠蔭山景窗外景致"],
+      "description": "四年級 4C 班課室，背靠翠綠山景，環境寧靜清幽，同學可在此進入「脂肪與體溫的關係」科學實驗探究遊戲！",
+      "highlights": ["4C 班專屬課室", "四年級科學：脂肪與體溫的關係", "綠蔭山景採光"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室環境" },
         { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊" }
       ],
-      "game": null
+      "game": {
+        "title": "脂肪與體溫的關係（四年級科學）",
+        "subject": "小學科學科",
+        "description": "透過趣味科學探究，認識動物皮下脂肪如何幫助保持體溫與適應寒冷環境！",
+        "gameUrl": "https://sites.google.com/g.cwsj.edu.hk/science/%E5%9B%9B%E5%B9%B4%E7%B4%9A/%E8%84%82%E8%82%AA%E8%88%87%E9%AB%94%E6%BA%AB%E7%9A%84%E9%97%9C%E4%BF%82?authuser=0",
+        "openMode": "newTab"
+      }
     },
     {
       "id": "5f-501-4b",
@@ -809,17 +798,23 @@
       "name": "501 課室（4B）",
       "category": "classroom",
       "categoryLabel": "標準課室",
-      "featuredInOverview": false,
+      "featuredInOverview": true,
       "color": "#6cb8ad",
       "floorColor": "#5c7ca8",
       "bounds": { "x": 12.25, "z": -4.85, "w": 4.6, "d": 6.2 },
-      "description": "四年級 4B 班課室，毗鄰翠綠山林與五樓走廊，空間寬敞整潔，鼓勵同學合作研習。",
-      "highlights": ["4B 班專屬課室", "清幽山景採光"],
+      "description": "四年級 4B 班課室，毗鄰翠綠山林與五樓走廊，內設「食物鏈問答遊戲」，讓同學在挑戰中認識大自然生態平衡！",
+      "highlights": ["4B 班專屬課室", "四年級科學：食物鏈問答遊戲", "清幽山景採光"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室環境" },
         { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊" }
       ],
-      "game": null
+      "game": {
+        "title": "食物鏈問答遊戲（四年級科學）",
+        "subject": "小學科學科",
+        "description": "考考你對生產者、消費者與自然界食物鏈的認識，挑戰生態問答滿分過關！",
+        "gameUrl": "https://sites.google.com/g.cwsj.edu.hk/science/%E5%9B%9B%E5%B9%B4%E7%B4%9A/%E9%A3%9F%E7%89%A9%E9%8F%88%E5%95%8F%E7%AD%94%E9%81%8A%E6%88%B2?authuser=0",
+        "openMode": "newTab"
+      }
     },
     {
       "id": "5f-507-5a",
@@ -883,21 +878,21 @@
       "name": "604 課室（6C）",
       "category": "classroom",
       "categoryLabel": "高小課室",
-      "featuredInOverview": false,
-      "color": "#5f8ee0",
+      "featuredInOverview": true,
+      "color": "#d96b43",
       "floorColor": "#5c7ca8",
       "bounds": { "x": -1.7, "z": 3.9, "w": 5.15, "d": 4.4 },
-      "description": "六年級 6C 畢業班課室，見證同學由青澀邁向成熟、自信升中的衝刺階段，內設互動雙人數學速算挑戰！",
-      "highlights": ["6C 畢業班課室", "雙人數學速算競技", "升中裝備與自學空間"],
+      "description": "六年級 6C 畢業班課室，見證同學由青澀邁向成熟、自信升中的衝刺階段！並設有「最後的皇朝：康雍乾盛世」歷史像素冒險小遊戲。",
+      "highlights": ["6C 畢業班課室", "中華歷史像素小遊戲", "升中裝備與自學空間"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "高小標準課室" },
         { "url": "assets/photos/corridor-6f.webp", "caption": "六樓開揚走廊" }
       ],
       "game": {
-        "title": "雙人數學速算對戰",
-        "subject": "數學科",
-        "description": "與家長或同學在同一部 iPad／電腦上即時 PK，比拼心算速度與準確度！",
-        "gameUrl": "https://cwsjlyl.github.io/mathpractice2player/",
+        "title": "最後的皇朝：康雍乾盛世（像素版）",
+        "subject": "中華歷史與文化",
+        "description": "穿越歷史長河，以生動像素冒險探索清代康雍乾時期的文化、治理與歷史故事！",
+        "gameUrl": "https://cwsjlyl.github.io/qing-shengshi-pixel/",
         "openMode": "embed"
       }
     },
@@ -945,7 +940,7 @@
       "name": "601 多用途活動室（桌遊）",
       "category": "special",
       "categoryLabel": "桌遊及思維",
-      "featuredInOverview": true,
+      "featuredInOverview": false,
       "color": "#698ae6",
       "floorColor": "#677ca8",
       "bounds": { "x": 12.25, "z": -4.85, "w": 4.6, "d": 6.2 },
@@ -954,13 +949,7 @@
       "photos": [
         { "url": "assets/photos/corridor-6f.webp", "caption": "六樓校舍走廊實景" }
       ],
-      "game": {
-        "title": "像素協作廚房大挑戰",
-        "subject": "策略思維／桌遊",
-        "description": "考驗時間管理、策略分工與手眼協調的趣味像素挑戰遊戲！",
-        "gameUrl": "https://cwsjlyl.github.io/overcookpixel/",
-        "openMode": "embed"
-      }
+      "game": null
     },
     {
       "id": "6f-607-6a",
@@ -974,7 +963,7 @@
       "floorColor": "#5c7ca8",
       "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
       "description": "位於六樓東翼新翼的 6A 班畢業生課室，居高臨下俯瞰彩雲社區與綠山景致，承載六年小學生涯的美好回憶。",
-      "highlights": ["6A 畢業班課室", "東翼頂層開揚景致"],
+      "highlights": ["6A 畢業班課室", "頂層開揚景致"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" }
       ],

@@ -1,28 +1,19 @@
 /**
  * ============================================================================
- * js/ui.js — 磨砂玻璃介面控制、實景相片畫廊、用室清單與小遊戲 Iframe 播放器
+ * js/ui.js — 純原生磨砂玻璃介面、按需相片畫廊、iPad 虛擬搖桿與小遊戲播放器
  * ============================================================================
  * 職責：
- * 1. 樓層切換控制面板（Elevator Dock）與狀態同步
- * 2. 用室資訊磨砂玻璃卡片、實景相片輪播畫廊（支援滑動與燈箱放大）
- * 3. 用室快速搜尋與分類篩選側邊抽屜（Directory Drawer）
- * 4. 學科小遊戲全螢幕美化 Iframe 播放器（附載入動畫、返回按鈕與新分頁備用按鈕）
- * 5. 新手手勢操作指引（localStorage 記憶）與背景音樂切換（預留 MP3 音檔接口）
- * 6. WebGL 不支援時之 2D 降級瀏覽介面渲染
+ * 1. 樓層切換電梯面板（Elevator Dock）與狀態同步
+ * 2. 用室資訊卡片、完全按需載入（On-demand）實景相片輪播（附骨架屏 Skeleton）
+ * 3. 用室快速搜尋抽屜（首次開啟時才渲染縮圖，零首屏相片阻塞）
+ * 4. 學科小遊戲雙模式啟動器（GitHub Pages 全螢幕 Iframe／Google Sites 新分頁）
+ * 5. 男學生漫遊模式 HUD：iPad 雙指友善虛擬搖桿（Pointer Events）＋所在用室即時感應條
+ * 6. 新手操作指引（localStorage）、輕音樂切換與 WebGL 2D 降級介面
  */
 
-const ONBOARDING_STORAGE_KEY = 'cwsj_3d_tour_onboarded_v1';
+const ONBOARDING_STORAGE_KEY = 'cwsj_3d_tour_onboarded_v2';
 
 export class CampusUIController {
-  /**
-   * @param {Object} options
-   * @param {Object} options.campusData - 校園資料 JSON
-   * @param {Function} options.onSelectFloor - (floorId) => void
-   * @param {Function} options.onSelectRoom - (roomId) => void
-   * @param {Function} options.onCloseRoom - () => void
-   * @param {Function} options.onResetView - () => void
-   * @param {Function} options.onGameToggle - (isOpen) => void（用於開啟遊戲時自動暫停 3D 渲染）
-   */
   constructor({
     campusData,
     onSelectFloor,
@@ -30,6 +21,8 @@ export class CampusUIController {
     onCloseRoom,
     onResetView,
     onGameToggle,
+    onToggleWalkMode,
+    onJoystickMove,
   }) {
     this.campusData = campusData;
     this.onSelectFloor = onSelectFloor;
@@ -37,15 +30,20 @@ export class CampusUIController {
     this.onCloseRoom = onCloseRoom;
     this.onResetView = onResetView;
     this.onGameToggle = onGameToggle;
+    this.onToggleWalkMode = onToggleWalkMode || (() => {});
+    this.onJoystickMove = onJoystickMove || (() => {});
 
-    // 畫廊與篩選狀態
     this.currentRoom = null;
     this.galleryIndex = 0;
     this.directoryFilter = 'all';
     this.directoryQuery = '';
+    this.directoryRendered = false;
     this.toastTimer = null;
 
-    // 背景音樂狀態（支援自訂 MP3 檔案或內建柔和環境音）
+    this.walkModeActive = false;
+    this.studentNearbyRoom = null;
+
+    // 背景音樂
     this.bgmEnabled = false;
     this.bgmAudio = null;
     this.audioCtx = null;
@@ -53,8 +51,8 @@ export class CampusUIController {
 
     this._cacheElements();
     this._renderFloorButtons();
-    this._renderDirectoryList();
     this._bindEvents();
+    this._bindVirtualJoystick();
   }
 
   _cacheElements() {
@@ -65,8 +63,18 @@ export class CampusUIController {
 
       activeFloorSubtitle: document.getElementById('active-floor-subtitle'),
       floorButtons: document.getElementById('floor-buttons'),
+      floorInfoPill: document.getElementById('floor-info-pill'),
       floorInfoDot: document.getElementById('floor-info-dot'),
       floorInfoText: document.getElementById('floor-info-text'),
+
+      btnToggleWalk: document.getElementById('btn-toggle-walk'),
+      walkBtnLabel: document.getElementById('walk-btn-label'),
+      walkHud: document.getElementById('walk-hud'),
+      walkJoystick: document.getElementById('walk-joystick'),
+      walkJoystickKnob: document.getElementById('walk-joystick-knob'),
+      walkRoomBanner: document.getElementById('walk-room-banner'),
+      walkRoomName: document.getElementById('walk-room-name'),
+      btnWalkInspectRoom: document.getElementById('btn-walk-inspect-room'),
 
       btnOpenDirectory: document.getElementById('btn-open-directory'),
       btnResetCamera: document.getElementById('btn-reset-camera'),
@@ -84,6 +92,7 @@ export class CampusUIController {
       btnCloseRoom: document.getElementById('btn-close-room'),
 
       galleryWrap: document.getElementById('room-gallery'),
+      gallerySkeleton: document.getElementById('gallery-skeleton'),
       galleryImage: document.getElementById('gallery-image'),
       galleryCaption: document.getElementById('gallery-caption'),
       galleryDots: document.getElementById('gallery-dots'),
@@ -96,6 +105,7 @@ export class CampusUIController {
       roomGameTitle: document.getElementById('room-game-title'),
       roomGameDesc: document.getElementById('room-game-desc'),
       btnLaunchGame: document.getElementById('btn-launch-game'),
+      btnLaunchGameText: document.getElementById('btn-launch-game-text'),
       btnLaunchGameNewTab: document.getElementById('btn-launch-game-newtab'),
 
       roomDescription: document.getElementById('room-description'),
@@ -134,7 +144,7 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
-     1. 載入畫面與 Toast 提示
+     1. 極速隱藏載入畫面與 Toast
      ========================================================================== */
   updateLoading(percent, text) {
     if (this.el.loadingBar) this.el.loadingBar.style.width = `${Math.min(100, percent)}%`;
@@ -143,10 +153,10 @@ export class CampusUIController {
 
   hideLoading() {
     if (!this.el.loadingOverlay) return;
-    this.el.loadingOverlay.classList.add('opacity-0', 'pointer-events-none');
+    this.el.loadingOverlay.classList.add('fade-out');
     setTimeout(() => {
       this.el.loadingOverlay.classList.add('hidden');
-    }, 650);
+    }, 460);
   }
 
   showToast(message, duration = 2400) {
@@ -161,7 +171,95 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
-     2. 樓層切換按鈕渲染與更新
+     2. 男學生漫遊模式 HUD 與 iPad 多點觸控虛擬搖桿
+     ========================================================================== */
+  setWalkModeUI(active) {
+    this.walkModeActive = Boolean(active);
+    if (this.el.btnToggleWalk) {
+      this.el.btnToggleWalk.classList.toggle('active', this.walkModeActive);
+      this.el.btnToggleWalk.setAttribute('aria-pressed', String(this.walkModeActive));
+    }
+    if (this.el.walkBtnLabel) {
+      this.el.walkBtnLabel.textContent = this.walkModeActive ? '結束漫遊' : '學生漫遊';
+    }
+    if (this.el.walkHud) {
+      this.el.walkHud.classList.toggle('hidden', !this.walkModeActive);
+    }
+    if (this.el.floorInfoPill) {
+      this.el.floorInfoPill.classList.toggle('hidden', this.walkModeActive);
+    }
+    if (!this.walkModeActive) {
+      this.setStudentNearbyRoom(null);
+    }
+  }
+
+  setStudentNearbyRoom(room) {
+    this.studentNearbyRoom = room || null;
+    if (!this.el.walkRoomBanner) return;
+    if (!room || !this.walkModeActive) {
+      this.el.walkRoomBanner.classList.add('hidden');
+      return;
+    }
+    this.el.walkRoomName.textContent = room.name;
+    this.el.btnWalkInspectRoom.textContent = room.game ? '🎮 查看實景與小遊戲' : '查看用室實景';
+    this.el.walkRoomBanner.classList.remove('hidden');
+  }
+
+  _bindVirtualJoystick() {
+    const pad = this.el.walkJoystick;
+    const knob = this.el.walkJoystickKnob;
+    if (!pad || !knob) return;
+
+    let activePointerId = null;
+    const maxRadius = 36;
+
+    const updateFromClient = (clientX, clientY) => {
+      const rect = pad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      knob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      this.onJoystickMove(dx / maxRadius, dy / maxRadius);
+    };
+
+    const resetStick = () => {
+      activePointerId = null;
+      knob.style.transform = 'translate3d(0, 0, 0)';
+      this.onJoystickMove(0, 0);
+    };
+
+    pad.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      activePointerId = e.pointerId;
+      pad.setPointerCapture(e.pointerId);
+      updateFromClient(e.clientX, e.clientY);
+    });
+
+    pad.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      e.stopPropagation();
+      updateFromClient(e.clientX, e.clientY);
+    });
+
+    pad.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      resetStick();
+    });
+
+    pad.addEventListener('pointercancel', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      resetStick();
+    });
+  }
+
+  /* ==========================================================================
+     3. 樓層切換按鈕渲染與更新
      ========================================================================== */
   _renderFloorButtons() {
     this.el.floorButtons.innerHTML = '';
@@ -199,7 +297,7 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
-     3. 用室資訊磨砂玻璃卡片與實景相片輪播畫廊
+     4. 用室資訊卡片與按需載入（On-demand）相片畫廊（附骨架屏）
      ========================================================================== */
   showRoomDetail(room) {
     if (!room) return;
@@ -215,14 +313,12 @@ export class CampusUIController {
     this.el.roomTitle.textContent = room.name;
     this.el.roomDescription.textContent = room.description;
 
-    // 亮點特色標籤
     this.el.roomHighlights.innerHTML = '';
     if (room.highlights && room.highlights.length > 0) {
       this.el.roomHighlightsWrap.classList.remove('hidden');
       room.highlights.forEach((tag) => {
         const span = document.createElement('span');
-        span.className =
-          'inline-flex items-center rounded-xl bg-emerald-950/6 px-2.5 py-1 text-xs font-semibold text-slate-700';
+        span.className = 'highlight-chip';
         span.textContent = `✦ ${tag}`;
         this.el.roomHighlights.appendChild(span);
       });
@@ -230,21 +326,22 @@ export class CampusUIController {
       this.el.roomHighlightsWrap.classList.add('hidden');
     }
 
-    // 實景相片輪播
     this._renderGallery();
 
-    // 學科互動小遊戲專屬卡片
     if (room.game && room.game.gameUrl) {
       this.el.roomGameCard.classList.remove('hidden');
       this.el.roomGameSubject.textContent = `🎮 ${room.game.subject || '學科小遊戲'}`;
       this.el.roomGameTitle.textContent = room.game.title;
       this.el.roomGameDesc.textContent = room.game.description || '';
       this.el.btnLaunchGameNewTab.href = room.game.gameUrl;
+      if (this.el.btnLaunchGameText) {
+        this.el.btnLaunchGameText.textContent =
+          room.game.openMode === 'newTab' ? '前往科學小遊戲（新分頁開啟）' : '進入學科小遊戲挑戰';
+      }
     } else {
       this.el.roomGameCard.classList.add('hidden');
     }
 
-    // 同層其他用室快捷切換
     this.el.roomSiblings.innerHTML = '';
     const siblings = this.campusData.rooms.filter(
       (r) => r.floorId === room.floorId && r.id !== room.id
@@ -252,9 +349,8 @@ export class CampusUIController {
     siblings.forEach((sib) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className =
-        'inline-flex items-center gap-1 rounded-xl border border-slate-300/70 bg-white/75 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-800 transition';
-      btn.innerHTML = `${sib.name}${sib.game ? ' <span class="text-[10px]">🎮</span>' : ''}`;
+      btn.className = 'sibling-btn';
+      btn.innerHTML = `${this._escapeHtml(sib.name)}${sib.game ? ' <span>🎮</span>' : ''}`;
       btn.addEventListener('click', () => this.onSelectRoom(sib.id));
       this.el.roomSiblings.appendChild(btn);
     });
@@ -278,8 +374,22 @@ export class CampusUIController {
 
     this.el.galleryWrap.classList.remove('hidden');
     const photo = photos[this.galleryIndex] || photos[0];
-    this.el.galleryImage.src = photo.url;
-    this.el.galleryImage.alt = photo.caption || this.currentRoom.name;
+    const img = this.el.galleryImage;
+
+    // 顯示骨架屏直到該實景相片按需下載完成
+    if (this.el.gallerySkeleton) this.el.gallerySkeleton.classList.remove('hidden');
+    img.classList.add('loading');
+
+    const finishLoad = () => {
+      img.classList.remove('loading');
+      if (this.el.gallerySkeleton) this.el.gallerySkeleton.classList.add('hidden');
+    };
+    img.onload = finishLoad;
+    img.onerror = finishLoad;
+    img.src = photo.url;
+    img.alt = photo.caption || this.currentRoom.name;
+    if (img.complete && img.naturalWidth > 0) finishLoad();
+
     this.el.galleryCaption.textContent = photo.caption || this.currentRoom.name;
 
     const multi = photos.length > 1;
@@ -291,9 +401,7 @@ export class CampusUIController {
       photos.forEach((_, idx) => {
         const dot = document.createElement('button');
         dot.type = 'button';
-        dot.className = `h-1.5 rounded-full transition-all ${
-          idx === this.galleryIndex ? 'w-4 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'
-        }`;
+        dot.className = `gallery-dot${idx === this.galleryIndex ? ' active' : ''}`;
         dot.setAttribute('aria-label', `切換至第 ${idx + 1} 張相片`);
         dot.addEventListener('click', () => {
           this.galleryIndex = idx;
@@ -312,9 +420,13 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
-     4. 用室快速搜尋與分類清單（Directory Drawer）
+     5. 用室快速清單抽屜（首次開啟才按需渲染縮圖，不拖慢首屏）
      ========================================================================== */
   openDirectory() {
+    if (!this.directoryRendered) {
+      this.directoryRendered = true;
+      this._renderDirectoryList();
+    }
     this.el.directoryBackdrop.classList.remove('hidden');
     this.el.directoryDrawer.classList.add('open');
     this.el.directoryDrawer.setAttribute('aria-hidden', 'false');
@@ -357,7 +469,7 @@ export class CampusUIController {
 
     if (matched.length === 0) {
       this.el.directoryList.innerHTML = `
-        <div class="py-12 text-center text-sm text-slate-500">
+        <div class="dir-empty">
           找不到符合「${this._escapeHtml(this.directoryQuery)}」的用室或小遊戲
         </div>
       `;
@@ -370,19 +482,18 @@ export class CampusUIController {
 
       const card = document.createElement('button');
       card.type = 'button';
-      card.className =
-        'w-full flex items-center gap-3 rounded-2xl bg-white/75 p-2.5 text-left border border-white/90 shadow-sm hover:bg-white hover:shadow-md hover:border-emerald-300 transition';
+      card.className = 'dir-card';
 
       card.innerHTML = `
-        <img src="${thumb}" alt="${this._escapeHtml(room.name)}" loading="lazy" class="h-14 w-16 shrink-0 rounded-xl object-cover bg-slate-200" />
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5 mb-0.5">
-            <span class="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold text-white" style="background:${floor?.accentColor || '#2e8b6f'}">${floor?.label || room.floorId}</span>
-            <span class="text-[11px] font-semibold text-slate-500 truncate">${this._escapeHtml(room.code)}</span>
-            ${room.game ? '<span class="ml-auto shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">🎮 遊戲</span>' : ''}
+        <img src="${thumb}" alt="${this._escapeHtml(room.name)}" loading="lazy" class="dir-thumb" />
+        <div class="dir-info">
+          <div class="dir-top">
+            <span class="dir-floor" style="background:${floor?.accentColor || '#2e8b6f'}">${floor?.label || room.floorId}</span>
+            <span class="dir-code">${this._escapeHtml(room.code)}</span>
+            ${room.game ? '<span class="dir-game-tag">🎮 遊戲</span>' : ''}
           </div>
-          <p class="truncate text-sm font-bold text-slate-800">${this._escapeHtml(room.name)}</p>
-          <p class="truncate text-[11px] text-slate-500">${this._escapeHtml(room.game ? room.game.title : room.description)}</p>
+          <p class="dir-name">${this._escapeHtml(room.name)}</p>
+          <p class="dir-desc">${this._escapeHtml(room.game ? room.game.title : room.description)}</p>
         </div>
       `;
 
@@ -395,7 +506,7 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
-     5. 學科小遊戲雙模式啟動器（全螢幕美化 Iframe 或新分頁）
+     6. 學科小遊戲雙模式啟動器（Iframe 內嵌／新分頁開啟）
      ========================================================================== */
   launchRoomGame(room) {
     if (!room?.game?.gameUrl) return;
@@ -403,10 +514,10 @@ export class CampusUIController {
 
     if (openMode === 'newTab') {
       window.open(gameUrl, '_blank', 'noopener,noreferrer');
+      this.showToast(`已在新分頁開啟「${title}」`);
       return;
     }
 
-    // 預設 embed 模式：開啟全螢幕美化 Iframe 視窗並通知主程式暫停 3D 渲染
     this.el.gameModalSubject.textContent = subject || '學科互動';
     this.el.gameModalTitle.textContent = title;
     this.el.gameModalRoom.textContent = `${room.code} ${room.name}・彩雲聖若瑟小學`;
@@ -421,13 +532,12 @@ export class CampusUIController {
 
   closeGameModal() {
     this.el.gameModal.classList.add('hidden');
-    // 釋放 Iframe 記憶體與遊戲音效
     this.el.gameIframe.src = 'about:blank';
     this.onGameToggle(false);
   }
 
   /* ==========================================================================
-     6. 相片燈箱與新手操作指引（localStorage）
+     7. 相片燈箱、新手指引與輕音樂
      ========================================================================== */
   openLightbox() {
     const photo = this.currentRoom?.photos?.[this.galleryIndex];
@@ -445,7 +555,7 @@ export class CampusUIController {
     try {
       if (localStorage.getItem(ONBOARDING_STORAGE_KEY) === '1') return;
     } catch {
-      // Safari 無痕模式可能停用 localStorage，安全略過
+      // Safari 無痕模式略過
     }
     this.el.onboardingModal.classList.remove('hidden');
   }
@@ -465,9 +575,6 @@ export class CampusUIController {
     }
   }
 
-  /* ==========================================================================
-     7. 背景音樂切換（預留 MP3 接口 + 內建輕柔五聲音階校園風鈴氛圍音）
-     ========================================================================== */
   toggleBgm() {
     this.bgmEnabled = !this.bgmEnabled;
     this.el.btnToggleBgm.setAttribute('aria-pressed', String(this.bgmEnabled));
@@ -484,28 +591,12 @@ export class CampusUIController {
   }
 
   _startBgm() {
-    // ------------------------------------------------------------------------
-    // 【預留背景音樂檔案接口】
-    // 如欲使用自訂校園背景音樂，請將 MP3 放至 `assets/audio/campus-bgm.mp3`，
-    // 並取消下方 6 行註解即可自動改為循環播放該音檔：
-    // ------------------------------------------------------------------------
-    /*
-    if (!this.bgmAudio) {
-      this.bgmAudio = new Audio('assets/audio/campus-bgm.mp3');
-      this.bgmAudio.loop = true;
-      this.bgmAudio.volume = 0.28;
-    }
-    this.bgmAudio.play().catch(() => {});
-    return;
-    */
-
-    // 預設免外部音檔：使用 Web Audio API 輕柔合成溫暖鋼琴風鈴和弦
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     if (!this.audioCtx) this.audioCtx = new AudioCtx();
     if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
 
-    const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5]; // C 大調五聲音階
+    const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
     let step = 0;
 
     const playSoftNote = () => {
@@ -539,9 +630,6 @@ export class CampusUIController {
     }
   }
 
-  /* ==========================================================================
-     8. WebGL 不支援時之 2D 相容模式渲染
-     ========================================================================== */
   showWebGLFallback() {
     this.hideLoading();
     this.el.webglFallback.classList.remove('hidden');
@@ -552,19 +640,19 @@ export class CampusUIController {
       const photo = room.photos?.[0]?.url || this.campusData.school.exteriorPhoto;
 
       const card = document.createElement('article');
-      card.className = 'glass-panel rounded-2xl overflow-hidden shadow-md flex flex-col';
+      card.className = 'glass-panel fallback-card';
       card.innerHTML = `
-        <img src="${photo}" alt="${this._escapeHtml(room.name)}" loading="lazy" class="aspect-[4/3] w-full object-cover" />
-        <div class="p-4 flex-1 flex flex-col">
-          <div class="flex items-center gap-1.5 mb-1">
-            <span class="rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style="background:${floor?.accentColor || '#2e8b6f'}">${floor?.label || room.floorId}</span>
-            <span class="text-xs font-semibold text-slate-500">${this._escapeHtml(room.code)}</span>
+        <img src="${photo}" alt="${this._escapeHtml(room.name)}" loading="lazy" />
+        <div class="fallback-card-body">
+          <div class="dir-top">
+            <span class="dir-floor" style="background:${floor?.accentColor || '#2e8b6f'}">${floor?.label || room.floorId}</span>
+            <span class="dir-code">${this._escapeHtml(room.code)}</span>
           </div>
-          <h3 class="text-base font-extrabold text-slate-900">${this._escapeHtml(room.name)}</h3>
-          <p class="mt-1 text-xs text-slate-600 leading-relaxed flex-1">${this._escapeHtml(room.description)}</p>
+          <h3 class="dir-name">${this._escapeHtml(room.name)}</h3>
+          <p class="room-desc">${this._escapeHtml(room.description)}</p>
           ${
             room.game
-              ? `<button type="button" class="fallback-play-btn mt-3 w-full rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition">🎮 進入「${this._escapeHtml(room.game.title)}」</button>`
+              ? `<button type="button" class="fallback-play-btn">🎮 進入「${this._escapeHtml(room.game.title)}」</button>`
               : ''
           }
         </div>
@@ -579,9 +667,20 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
-     9. 事件繫結
+     8. 事件繫結
      ========================================================================== */
   _bindEvents() {
+    if (this.el.btnToggleWalk) {
+      this.el.btnToggleWalk.addEventListener('click', () => this.onToggleWalkMode());
+    }
+    if (this.el.btnWalkInspectRoom) {
+      this.el.btnWalkInspectRoom.addEventListener('click', () => {
+        if (this.studentNearbyRoom) {
+          this.onSelectRoom(this.studentNearbyRoom.id);
+        }
+      });
+    }
+
     this.el.btnOpenDirectory.addEventListener('click', () => this.openDirectory());
     this.el.btnCloseDirectory.addEventListener('click', () => this.closeDirectory());
     this.el.directoryBackdrop.addEventListener('click', () => this.closeDirectory());
@@ -596,7 +695,6 @@ export class CampusUIController {
       this.onCloseRoom();
     });
 
-    // 複製帶有 Hash 的分享連結（方便直接貼到 WhatsApp）
     this.el.btnShareRoom.addEventListener('click', async () => {
       const shareUrl = window.location.href;
       try {
@@ -607,7 +705,6 @@ export class CampusUIController {
       }
     });
 
-    // 畫廊切換與手機滑動手勢
     this.el.galleryPrev.addEventListener('click', () => this._stepGallery(-1));
     this.el.galleryNext.addEventListener('click', () => this._stepGallery(1));
     this.el.galleryImage.addEventListener('click', () => this.openLightbox());
@@ -632,13 +729,11 @@ export class CampusUIController {
       { passive: true }
     );
 
-    // 燈箱關閉
     this.el.btnCloseLightbox.addEventListener('click', () => this.closeLightbox());
     this.el.lightboxModal.addEventListener('click', (e) => {
       if (e.target === this.el.lightboxModal) this.closeLightbox();
     });
 
-    // 小遊戲啟動與關閉
     this.el.btnLaunchGame.addEventListener('click', () => this.launchRoomGame(this.currentRoom));
     this.el.btnCloseGame.addEventListener('click', () => this.closeGameModal());
     this.el.gameIframe.addEventListener('load', () => {
@@ -647,7 +742,6 @@ export class CampusUIController {
       }
     });
 
-    // 搜尋與篩選
     this.el.directorySearch.addEventListener('input', (e) => {
       this.directoryQuery = e.target.value;
       this._renderDirectoryList();
@@ -663,7 +757,6 @@ export class CampusUIController {
       });
     });
 
-    // 鍵盤 ESC 快捷關閉彈窗
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!this.el.lightboxModal.classList.contains('hidden')) {
