@@ -1,17 +1,18 @@
 /**
  * ============================================================================
- * js/scene.js — Three.js 3D 場景組裝、平面圖立體化、電影級光影管線與互動核心
+ * js/scene.js — Three.js 3D 場景組裝、圖則精準立體化、電影級光影管線與互動核心
  * ============================================================================
  * 職責：
- * 1. 呼叫 `js/models.js` 高細節低多邊形組件工廠，按 2026-2027 平面圖與四張實景外觀相片
- *    （校舍.jpg / 校舍_1~3.jpg）精準立體化彩雲聖若瑟小學七層校舍與室內微縮家具
+ * 1. 嚴格依據《學校圖則.pdf》（AB/5221 GP008–GP015，1m = 0.72 單位）的真實開間、
+ *    進深與樓層高度（G/F 3.45m、1/F 禮堂層 4.30m、2/F–6/F 3.20m + 東翼頂層高出一層
+ *    + 2/F 禮堂天台平台）組裝七層校舍，並對應《2627學校平面圖_new.pdf》全部 42 間用室。
  * 2. 電影級 PBR 光影管線：ACESFilmicToneMapping + SRGBColorSpace + HemisphereLight +
- *    2048x2048 PCFSoftShadowMap 軟陰影日光 + FogExp2 柔和遠景霧 + 展覽模型台座
+ *    2048x2048 PCFSoftShadowMap 軟陰影日光 + FogExp2 柔和遠景霧 + 展覽模型台座。
  * 3. iPad / Safari 效能治理：限制 PixelRatio <= 2、搭配 models.js 的 Geometry Merging
- *    與 InstancedMesh 大幅壓低 Draw Calls，並支援切換分頁／開啟遊戲時自動暫停渲染
- * 4. 樓層分層透視動畫（GSAP 平滑向上揭開並淡出目標樓層以上結構，展現該層微縮內裝）
- * 5. 防誤觸 Raycaster 點擊判定（位移 < 5px 才判定點擊用室）與 3D 浮動標籤投影
- * 6. 預留 Blender 烘焙 `.glb` 模型一鍵替換接口（loadCustomGLBModel）
+ *    與 InstancedMesh 大幅壓低 Draw Calls，並支援切換分頁／開啟遊戲時自動暫停渲染。
+ * 4. 樓層分層透視動畫（GSAP 平滑向上揭開並淡出目標樓層以上結構與禮堂天台，展現微縮內裝）。
+ * 5. 防誤觸 Raycaster 點擊判定（位移 < 5px 才判定點擊用室）與 3D 浮動標籤投影。
+ * 6. 預留 Blender 烘焙 `.glb` 模型一鍵替換接口（loadCustomGLBModel）。
  */
 
 import * as THREE from 'three';
@@ -25,6 +26,7 @@ import {
   addDetailedWindowBay,
   addHallTallWindowBay,
   addCorridorRailing,
+  createHallFlatRoof,
   createEastMainEntranceLandmark,
   createDetailedRooftop,
   createRoomInteriorFurniture,
@@ -37,18 +39,9 @@ import {
   createLowPolyClouds,
 } from './models.js';
 
-const FLOOR_HEIGHT = 3.1;
 const FLOOR_ORDER = ['GF', '1F', '2F', '3F', '4F', '5F', '6F'];
 
 export class CampusSceneManager {
-  /**
-   * @param {Object} options
-   * @param {HTMLElement} options.container - 3D 畫布掛載容器
-   * @param {HTMLElement} options.pinLayer - HTML 3D 浮動標籤容器
-   * @param {Object} options.campusData - 由 campusData.json 載入的校園資料
-   * @param {Function} options.onRoomSelect - 點擊用室時的回呼函式 (roomId) => void
-   * @param {Function} [options.onProgress] - 載入進度回呼 (percent, label) => void
-   */
   constructor({ container, pinLayer, campusData, onRoomSelect, onProgress }) {
     this.container = container;
     this.pinLayer = pinLayer;
@@ -56,40 +49,35 @@ export class CampusSceneManager {
     this.onRoomSelect = onRoomSelect;
     this.onProgress = onProgress || (() => {});
 
-    // Three.js 核心
     this.scene = null;
     this.camera = null;
     this.renderer = null;
     this.controls = null;
 
-    // 校舍與樓層管理
     this.proceduralCampusGroup = new THREE.Group();
     this.proceduralCampusGroup.name = 'ProceduralCampus';
     this.customModelGroup = null;
-    this.floorGroups = new Map(); // floorId -> { group, baseY, levelIndex }
+    this.floorGroups = new Map(); // floorId -> { group, baseY, floorH, levelIndex }
+    this.hallFlatRoofGroup = null;
     this.roofGroup = null;
     this.facadeSignGroup = null;
     this.entranceLandmark = null;
 
-    // 互動與選取狀態
     this.roomEntries = new Map();
     this.clickableMeshes = [];
     this.activeFloorId = 'ALL';
     this.selectedRoomId = null;
     this.hoveredRoomId = null;
 
-    // 動態元素
     this.clouds = [];
     this.flagMesh = null;
     this.selectionRing = null;
 
-    // Raycaster 與防誤觸追蹤
     this.raycaster = new THREE.Raycaster();
     this.pointerNDC = new THREE.Vector2();
     this.pointerDownPos = { x: 0, y: 0 };
     this.isPointerDown = false;
 
-    // 渲染生命週期
     this.clock = new THREE.Clock();
     this.rafId = null;
     this.isPaused = false;
@@ -121,7 +109,7 @@ export class CampusSceneManager {
     this._buildExhibitionPlinthAndGrounds();
     this._buildOutdoorEnvironment();
 
-    this.onProgress(74, '拼裝七層高細節校舍立面、窗戶群與室內微縮家具…');
+    this.onProgress(74, '依建築圖則真實比例拼裝七層校舍與 42 間用室微縮內裝…');
     this._buildCompositeSchoolBuilding();
     this.scene.add(this.proceduralCampusGroup);
 
@@ -135,7 +123,7 @@ export class CampusSceneManager {
   }
 
   /* ==========================================================================
-     1. 渲染器與場景初始化（PBR 色調映射 + FogExp2 + iPad PixelRatio 治理）
+     1. 渲染器與場景初始化
      ========================================================================== */
   _setupRendererAndScene() {
     const width = this.container.clientWidth || window.innerWidth;
@@ -143,12 +131,10 @@ export class CampusSceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xdceef5);
-    // 柔和環境霧效（FogExp2），營造精緻建築模型空間景深
-    this.scene.fog = new THREE.FogExp2(0xe8f2ef, 0.0056);
+    this.scene.fog = new THREE.FogExp2(0xe8f2ef, 0.0052);
 
     this.camera = new THREE.PerspectiveCamera(40, width / height, 0.5, 260);
-    // 開場遠景起點，由 playIntroAnimation() 優雅飛入 3/4 鳥瞰
-    this.camera.position.set(46, 42, 58);
+    this.camera.position.set(44, 38, 54);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -160,12 +146,10 @@ export class CampusSceneManager {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
 
-    // 電影級 PBR 色彩與曝光管線
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.07;
 
-    // 開啟 2048x2048 高解析度軟陰影
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -176,7 +160,6 @@ export class CampusSceneManager {
      2. 溫暖日光、天空穹頂與 2048x2048 軟陰影
      ========================================================================== */
   _setupLightingAndSky() {
-    // 漸層天空穹頂
     const skyGeo = new THREE.SphereGeometry(185, 28, 18);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -210,20 +193,18 @@ export class CampusSceneManager {
     });
     this.scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // 天空藍與暖木地面反光（HemisphereLight）
-    const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0xead9bc, 0.96);
+    const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0xead9bc, 0.98);
     hemiLight.position.set(0, 50, 0);
     this.scene.add(hemiLight);
 
-    // 主陽光（2048x2048 高解析度 PCFSoftShadowMap）
     const sunLight = new THREE.DirectionalLight(0xfff4de, 1.88);
-    sunLight.position.set(34, 49, 32);
+    sunLight.position.set(34, 48, 32);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 8;
     sunLight.shadow.camera.far = 140;
-    const d = 40;
+    const d = 42;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
@@ -232,8 +213,7 @@ export class CampusSceneManager {
     sunLight.shadow.normalBias = 0.025;
     this.scene.add(sunLight);
 
-    // 柔和背面天空補光，突顯低多邊形切面立體層次
-    const rimLight = new THREE.DirectionalLight(0xb5dcff, 0.54);
+    const rimLight = new THREE.DirectionalLight(0xb5dcff, 0.56);
     rimLight.position.set(-28, 24, -28);
     this.scene.add(rimLight);
   }
@@ -249,56 +229,52 @@ export class CampusSceneManager {
     this.controls.zoomSpeed = 0.9;
     this.controls.panSpeed = 0.75;
 
-    this.controls.minDistance = 12;
-    this.controls.maxDistance = 76;
-    this.controls.minPolarAngle = 0.16;
-    this.controls.maxPolarAngle = Math.PI * 0.465;
+    this.controls.minDistance = 10;
+    this.controls.maxDistance = 78;
+    this.controls.minPolarAngle = 0.14;
+    this.controls.maxPolarAngle = Math.PI * 0.468;
 
     const defTarget = this.campusData.school.defaultCamera.target;
     this.controls.target.set(defTarget[0], defTarget[1], defTarget[2]);
   }
 
   /* ==========================================================================
-     4. 建築展覽模型台座（木質外框 + 石材邊緣 + 柔和草地 + 暖色階磚廣場）
+     4. 建築展覽模型台座
      ========================================================================== */
   _buildExhibitionPlinthAndGrounds() {
     const baseGroup = new THREE.Group();
     baseGroup.name = 'ExhibitionPlinthBase';
 
-    // 下層深暖胡桃木展覽台座
     const woodBase = new THREE.Mesh(
-      new RoundedBoxGeometry(67.6, 1.8, 43.6, 4, 0.55),
+      new RoundedBoxGeometry(69.0, 1.8, 45.6, 4, 0.55),
       new THREE.MeshStandardMaterial({ color: 0xba9872, roughness: 0.76, metalness: 0.04 })
     );
-    woodBase.position.set(-1.5, -1.55, 0.5);
+    woodBase.position.set(-1.5, -1.55, 0.2);
     woodBase.receiveShadow = true;
     baseGroup.add(woodBase);
 
-    // 中層米白石材展示鑲邊
     const stoneTrim = new THREE.Mesh(
-      new RoundedBoxGeometry(65.6, 0.7, 41.6, 3, 0.3),
+      new RoundedBoxGeometry(67.0, 0.7, 43.6, 3, 0.3),
       new THREE.MeshStandardMaterial({ color: 0xe8e0d2, roughness: 0.82 })
     );
-    stoneTrim.position.set(-1.5, -0.5, 0.5);
+    stoneTrim.position.set(-1.5, -0.5, 0.2);
     stoneTrim.receiveShadow = true;
     baseGroup.add(stoneTrim);
 
-    // 上層柔和草綠基地
     const lawn = new THREE.Mesh(
-      new RoundedBoxGeometry(63.4, 0.36, 39.4, 3, 0.16),
+      new RoundedBoxGeometry(64.8, 0.36, 41.4, 3, 0.16),
       new THREE.MeshStandardMaterial({ color: 0x8cc684, roughness: 0.92 })
     );
-    lawn.position.set(-1.5, -0.14, 0.5);
+    lawn.position.set(-1.5, -0.14, 0.2);
     lawn.receiveShadow = true;
     baseGroup.add(lawn);
 
-    // 校舍前庭與正門暖啡磚廣場（還原 校舍_3.jpg 與 校舍.jpg 的地磚廣場）
     const plazaTex = this._createPaverTexture();
     const plaza = new THREE.Mesh(
-      new RoundedBoxGeometry(45.5, 0.16, 25.0, 2, 0.06),
+      new RoundedBoxGeometry(45.5, 0.16, 26.5, 2, 0.06),
       new THREE.MeshStandardMaterial({ map: plazaTex, roughness: 0.84, metalness: 0.02 })
     );
-    plaza.position.set(3.2, 0.06, 2.8);
+    plaza.position.set(2.8, 0.06, 2.2);
     plaza.receiveShadow = true;
     baseGroup.add(plaza);
 
@@ -306,41 +282,39 @@ export class CampusSceneManager {
   }
 
   /* ==========================================================================
-     5. 戶外校園微縮造景（籃球場、升旗台、多層次 Low-Poly 樹林、長椅、路燈、白雲）
+     5. 戶外校園微縮造景
      ========================================================================== */
   _buildOutdoorEnvironment() {
-    // 1. 戶外籃球場與雙線迷你跑道 + 3D 籃球架 + 藍色觀眾棚
+    // 1. 戶外籃球場與雙線迷你跑道 + 3D 籃球架 + 藍色觀眾棚（位於主樓西側，對應 Site Plan GP049）
     this.scene.add(createOutdoorCourtDiorama());
 
-    // 2. 升旗台與飄揚旗幟（置於主校舍與正門廣場之間，呼應 校舍_2.jpg 中央旗桿）
-    const { group: flagGroup, flagMesh } = createFlagpoleDais(7.6, 8.6);
+    // 2. 升旗台與飄揚旗幟（置於主樓 G4 與東翼 G2 前庭廣場之間）
+    const { group: flagGroup, flagMesh } = createFlagpoleDais(8.6, 8.8);
     this.flagMesh = flagMesh;
     this.scene.add(flagGroup);
 
-    // 3. 多層次 Low-Poly 樹木（三段彎幹 + 分枝 + 5 團切面樹冠，InstancedMesh 僅 2 Draw Calls）
+    // 3. 多層次 Low-Poly 樹木（後山樹林嚴格置於 z <= -10.6，避免與後翼／禮堂穿模）
     const treeSpecs = [
-      // 後山翠綠樹林（呼應彩雲邨背山綠意）
-      [-28, -13, 1.45], [-24, -14.6, 1.75], [-19, -12.8, 1.55], [-14, -14.2, 1.85],
-      [-9, -12.6, 1.4], [-4, -14.4, 1.7], [1, -13.6, 1.55], [6, -14.8, 1.8],
-      [12, -13.6, 1.6], [18, -14.2, 1.75], [23, -12.5, 1.65], [26, -8.5, 1.5],
-      [-26, -8.2, 1.4], [-21, -7.8, 1.55], [-16, -9.2, 1.3], [-10, -8.8, 1.35],
-      [-4, -8.2, 1.25], [2, -9.5, 1.4], [22.5, -4.5, 1.4], [24.8, 0.5, 1.55],
-      // 東翼右側參天大樹（還原 校舍_2.jpg 右側大榕樹）
-      [23.2, 6.4, 1.95], [24.6, 10.6, 1.55],
+      [-28, -14.5, 1.45], [-23.5, -16.0, 1.75], [-18.5, -13.8, 1.55], [-13.5, -15.5, 1.85],
+      [-8.5, -13.2, 1.45], [-3.5, -15.4, 1.72], [1.5, -14.2, 1.58], [6.5, -15.8, 1.8],
+      [12.0, -14.2, 1.62], [17.8, -15.0, 1.75], [22.8, -13.2, 1.65], [25.6, -8.5, 1.5],
+      [-26, -9.8, 1.4], [-20.5, -9.5, 1.5], [-16.2, -10.8, 1.32], [-9.8, -10.8, 1.28],
+      [-3.5, -10.8, 1.25], [2.5, -11.0, 1.35], [22.5, -4.5, 1.4], [24.8, 0.5, 1.55],
+      // 東翼右側參天大榕樹（還原 校舍_2.jpg 右側大樹）
+      [22.4, 6.6, 1.9], [24.2, 10.8, 1.52],
       // 主校舍前庭遮蔭雙大樹（還原 校舍_2.jpg 中前景大樹）
-      [2.2, 10.2, 1.38], [-2.0, 10.6, 1.15],
+      [2.6, 10.4, 1.35], [-1.8, 10.8, 1.15],
       // 西側草地與前緣綠蔭
-      [-29.6, 1.5, 1.3], [-30.0, 8.5, 1.4], [-28.5, 14.0, 1.2],
+      [-30.2, 1.2, 1.3], [-30.6, 8.2, 1.4], [-29.0, 14.0, 1.2],
     ];
     this.scene.add(createInstancedLowPolyTrees(treeSpecs));
 
     // 4. 校園花槽與矮灌木造景
     this.scene.add(
       createPlanterShrubs([
-        { x: -10.8, z: 10.4, w: 3.4, d: 1.3 },
-        { x: 18.2, z: 10.8, w: 3.6, d: 1.5 },
-        { x: -15.5, z: -1.8, w: 2.6, d: 1.3 },
-        { x: 10.5, z: 1.2, w: 3.0, d: 1.1 },
+        { x: -11.2, z: 10.6, w: 3.4, d: 1.3 },
+        { x: 17.8, z: 11.0, w: 3.6, d: 1.45 },
+        { x: -16.2, z: -2.4, w: 2.6, d: 1.3 },
       ])
     );
 
@@ -348,17 +322,17 @@ export class CampusSceneManager {
     this.scene.add(
       createInstancedCampusProps({
         benches: [
-          [-7.6, 10.8, 0],
-          [-4.2, 10.8, 0],
-          [5.4, 11.4, 0],
-          [14.4, 11.8, -Math.PI / 2],
+          [-7.6, 11.0, 0],
+          [-4.2, 11.0, 0],
+          [5.6, 11.5, 0],
+          [14.2, 11.8, -Math.PI / 2],
         ],
         lamps: [
-          [-13.8, 12.6, Math.PI],
+          [-14.2, 12.6, Math.PI],
           [-6.2, 12.6, Math.PI],
           [4.2, 12.6, Math.PI],
           [14.5, 12.8, Math.PI],
-          [21.2, 11.2, -Math.PI / 2],
+          [21.0, 11.2, -Math.PI / 2],
         ],
         bollards: [
           [9.2, 12.2], [10.4, 12.2], [11.6, 12.2], [12.8, 12.2], [14.0, 12.2],
@@ -372,229 +346,301 @@ export class CampusSceneManager {
 
     // 7. 緩慢飄動的多切面 Low-Poly 白雲
     this.clouds = createLowPolyClouds([
-      { x: -34, y: 31.5, z: -24, scale: 1.35, speed: 0.42 },
-      { x: 6, y: 34.5, z: -31, scale: 1.75, speed: 0.30 },
-      { x: 36, y: 29.5, z: -18, scale: 1.2, speed: 0.48 },
-      { x: -16, y: 36.5, z: 17, scale: 1.1, speed: 0.36 },
-      { x: 25, y: 33.5, z: 22, scale: 1.3, speed: 0.33 },
+      { x: -34, y: 29.0, z: -24, scale: 1.35, speed: 0.42 },
+      { x: 6, y: 31.5, z: -31, scale: 1.75, speed: 0.30 },
+      { x: 36, y: 27.5, z: -18, scale: 1.2, speed: 0.48 },
+      { x: -16, y: 33.5, z: 17, scale: 1.1, speed: 0.36 },
+      { x: 25, y: 30.5, z: 22, scale: 1.3, speed: 0.33 },
     ]);
     this.clouds.forEach((c) => this.scene.add(c));
   }
 
   /* ==========================================================================
-     6. 按平面圖與四張實景外觀相片，以高細節多組件拼裝七層校舍（G/F ~ 6/F）
+     6. 依《學校圖則.pdf》真實軸網、層高與量體拼裝七層校舍（G/F ~ 6/F + 2/F 平台 + 東翼高層）
      ========================================================================== */
   _buildCompositeSchoolBuilding() {
     FLOOR_ORDER.forEach((floorId, levelIndex) => {
-      const baseY = levelIndex * FLOOR_HEIGHT;
+      const floorCfg = this.campusData.floors.find((f) => f.id === floorId);
+      const baseY = floorCfg ? floorCfg.elevation : levelIndex * 2.4;
+      const floorH = floorCfg ? floorCfg.height : 2.3;
+
       const group = new THREE.Group();
       group.name = `Floor_${floorId}`;
       group.position.y = baseY;
 
       const isGround = floorId === 'GF';
       const isHallFloor = floorId === '1F';
-      const floorCfg = this.campusData.floors.find((f) => f.id === floorId);
       const b = new PartBuilder();
 
-      // --- 6.1 樓板與外凸腰線（Floor Slabs + Protruding Architectural Ledges）---
-      // 左翼主教學樓板（Bays 1–4 + 西樓梯塔）
-      b.addBox(20.9, 0.28, 5.2, { pos: [-4.35, 0.14, 3.6], color: 0xeef2f0 });
-      b.addBox(21.24, 0.14, 5.48, { pos: [-4.35, 0.14, 3.6], color: 0xffffff }); // 外凸腰線飾條
+      // --- 6.1 真實軸網樓板與外凸腰線（1m = 0.72 單位，G13 = -15.0 → G1 = +18.6）---
+      // 主前翼樓板（G13 → G4：x = -15.0 → +8.94, w = 23.94, z = +1.6 → +6.2）
+      b.addBox(23.94, 0.24, 4.65, { pos: [-3.03, 0.12, 3.9], color: 0xeef2f0 });
+      b.addBox(24.24, 0.12, 4.92, { pos: [-3.03, 0.12, 3.9], color: 0xffffff });
 
-      // 中央副翼樓板（Bays 5–6 + 東樓梯核）
-      b.addBox(11.4, 0.28, 5.2, { pos: [11.5, 0.14, -3.8], color: 0xeef2f0 });
-      b.addBox(11.72, 0.14, 5.48, { pos: [11.5, 0.14, -3.8], color: 0xffffff });
+      // 貫通中庭走廊樓板（Access Balcony: z = -0.1 → +1.65）
+      b.addBox(29.6, 0.22, 1.8, { pos: [-0.2, 0.11, 0.75], color: 0xf4f0e8 });
 
-      // 連接中庭走廊橋樑（貫通三翼，還原 校舍_2.jpg 中間開放式綠色陽台連廊）
-      b.addBox(29.8, 0.24, 2.75, { pos: [3.8, 0.12, -0.15], color: 0xf4f0e8 });
-      // 主翼與東翼之間前向連廊橋（校舍_2.jpg 中央白色＋薄荷綠疊層連廊）
-      if (!isGround) {
-        b.addBox(8.8, 0.26, 2.4, { pos: [10.45, 0.14, 3.2], color: 0xf2f4f2 });
-        addCorridorRailing(b, { xStart: 6.1, xEnd: 14.8, y: 0.16, z: 4.35, accentColor: 0xd0ead9 });
+      // G/F 有蓋操場與 1/F 大禮堂深後部樓板（B→C: x = -12.34 → +5.0, z = -8.1 → +1.6）
+      if (isGround || isHallFloor) {
+        b.addBox(17.34, 0.24, 8.2, { pos: [-3.67, 0.12, -4.0], color: 0xeef2f0 });
+        b.addBox(17.56, 0.12, 8.42, { pos: [-3.67, 0.12, -4.0], color: 0xffffff });
       }
 
-      // 東翼樓板（1/F~6/F 為 107~607 室；G/F 為正門拱門入口空間）
+      // 中央後翼核心樓板（G5.6 → G1.9: x = +5.0 → +14.7, z = -8.1 → -0.1）
+      b.addBox(9.75, 0.24, 8.05, { pos: [9.85, 0.12, -4.08], color: 0xeef2f0 });
+      b.addBox(10.02, 0.12, 8.3, { pos: [9.85, 0.12, -4.08], color: 0xffffff });
+
+      // ST 1 樓梯與洗手間核心樓板（x = +14.7 → +18.6, z = -8.1 → -0.2）
+      b.addBox(3.92, 0.24, 7.95, { pos: [16.65, 0.12, -4.15], color: 0xeef2f0 });
+
+      // 主翼（G4）與東翼（G2）之間的凹廊連橋（1/F–6/F，還原 校舍_2.jpg 中央白色＋薄荷綠連廊！）
       if (!isGround) {
-        b.addBox(4.95, 0.28, 5.2, { pos: [17.25, 0.14, 3.6], color: 0xeef2f0 });
-        b.addBox(5.26, 0.14, 5.48, { pos: [17.25, 0.14, 3.6], color: 0xffffff });
+        b.addBox(5.32, 0.22, 2.7, { pos: [11.6, 0.11, 2.95], color: 0xf2f4f2 });
+        addCorridorRailing(b, { xStart: 9.0, xEnd: 14.22, y: 0.12, z: 4.25, accentColor: 0xd0ead9 });
       }
 
-      // --- 6.2 獨立結構立柱（Columns）與西／東樓梯塔 ---
-      // 西側標誌性樓梯塔（純白主體 + 突出轉角柱 + 百葉採光階梯窗，對應 校舍.jpg & 校舍_1.jpg）
-      b.addBox(2.75, FLOOR_HEIGHT, 5.12, { pos: [-13.4, FLOOR_HEIGHT / 2, 3.6], color: 0xf8faf9 });
-      b.addBox(0.36, FLOOR_HEIGHT, 0.36, { pos: [-14.78, FLOOR_HEIGHT / 2, 6.08], color: 0xffffff });
-      // 樓梯間西面深灰百葉採光窗（含外框與橫百葉）
-      b.addBox(0.14, 1.15, 1.85, { pos: [-14.8, FLOOR_HEIGHT * 0.56, 3.6], color: 0x5c7c91, bucket: 'glass' });
-      b.addBox(0.22, 0.1, 1.98, { pos: [-14.8, FLOOR_HEIGHT * 0.56 + 0.6, 3.6], color: 0xffffff });
-      b.addBox(0.22, 0.1, 1.98, { pos: [-14.8, FLOOR_HEIGHT * 0.56 - 0.6, 3.6], color: 0xffffff });
-      [-0.22, 0.05, 0.32].forEach((oy) => {
-        b.addBox(0.18, 0.05, 1.82, { pos: [-14.82, FLOOR_HEIGHT * 0.56 + oy, 3.6], color: 0x3b4852, bucket: 'metal' });
+      // 東翼新翼樓板（G2 → G1: x = +14.26 → +18.60, z = +1.6 → +7.30，前探出主樓 1.1 單位！）
+      if (!isGround) {
+        b.addBox(4.36, 0.24, 5.75, { pos: [16.43, 0.12, 4.45], color: 0xeef2f0 });
+        b.addBox(4.64, 0.12, 6.02, { pos: [16.43, 0.12, 4.45], color: 0xffffff });
+        // 西側 New Balcony（G3 → G2）
+        b.addBox(1.85, 0.2, 5.4, { pos: [13.34, 0.1, 4.45], color: 0xf4f5f4 });
+        addCorridorRailing(b, { xStart: 12.44, xEnd: 14.24, y: 0.12, z: 7.08, accentColor: 0xd0ead9 });
+      }
+
+      // --- 6.2 結構立柱、西樓梯塔（ST 2）與東樓梯洗手間核（ST 1）---
+      // 西端封閉純白端牆（x = -14.96，對應 校舍.jpg 掛上直排校名招牌的純白西牆！）
+      b.addBox(0.32, floorH, 4.75, { pos: [-14.96, floorH / 2, 3.9], color: 0xf8faf9 });
+
+      // 西後角樓梯塔 ST 2（G13 → G12, B → C: x = -15.0 → -12.34, z = -2.3 → +1.6，附深灰百葉梯間窗）
+      b.addBox(2.66, floorH, 3.9, { pos: [-13.67, floorH / 2, -0.35], color: 0xf8faf9 });
+      b.addBox(0.14, floorH * 0.45, 1.65, { pos: [-15.02, floorH * 0.54, -0.35], color: 0x5c7c91, bucket: 'glass' });
+      b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 + floorH * 0.24, -0.35], color: 0xffffff });
+      b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 - floorH * 0.24, -0.35], color: 0xffffff });
+      [-0.18, 0.04, 0.24].forEach((oy) => {
+        b.addBox(0.16, 0.045, 1.6, { pos: [-15.04, floorH * 0.54 + oy, -0.35], color: 0x3b4852, bucket: 'metal' });
       });
 
-      // 東側樓梯與升降機核心筒
-      b.addBox(2.15, FLOOR_HEIGHT, 5.05, { pos: [16.1, FLOOR_HEIGHT / 2, -3.8], color: 0xf7f9fa });
+      // 東樓梯塔與洗手間核 ST 1（G2 → G1, B → C）
+      b.addBox(3.85, floorH, 7.85, { pos: [16.65, floorH / 2, -4.15], color: 0xf6f8f9 });
+      // ST 1 東側面小型通風高窗
+      b.addBox(0.14, floorH * 0.34, 1.9, { pos: [18.58, floorH * 0.62, -2.6], color: 0x6ba7c9, bucket: 'glass' });
+      b.addBox(0.14, floorH * 0.34, 1.9, { pos: [18.58, floorH * 0.62, -5.8], color: 0x6ba7c9, bucket: 'glass' });
 
-      // 主教學翼南向 9 根突出白色結構立柱（形成 校舍_2.jpg 經典 8 跨深凹立體韻律！）
-      const bayStart = -12.0;
-      const bayWidth = 2.25; // 8 跨 × 2.25 = 18.0（涵蓋 -12.0 至 +6.0）
+      // 主前翼東端儲物室實心白立面（G5 → G4: x = +6.28 → +8.94，還原 校舍_2.jpg 主樓最右側純白實牆帶！）
+      b.addBox(2.66, floorH, 4.65, { pos: [7.61, floorH / 2, 3.9], color: 0xf8faf9 });
+
+      // 主教學翼南向 9 根突出白色結構立柱（G13 → G5，8 個 3.7m 標準跨距 = 2.66 單位/跨！）
+      const bayStart = -15.0;
+      const bayW = 2.66;
       for (let i = 0; i <= 8; i++) {
-        const px = bayStart + i * bayWidth;
-        b.addBox(0.28, FLOOR_HEIGHT, 0.56, { pos: [px, FLOOR_HEIGHT / 2, 6.02], color: 0xffffff });
+        const px = bayStart + i * bayW;
+        b.addBox(0.28, floorH, 0.52, { pos: [px, floorH / 2, 6.12], color: 0xffffff });
       }
 
-      // --- 6.3 高細節立體窗戶組件（8 跨主立面 + 中央副翼 + 東翼立面）---
+      // --- 6.3 高細節立體窗戶組件（完全對齊《學校圖則.pdf》ELEVATION E2 與 校舍_2.jpg）---
       if (isGround) {
-        // 地下：左右兩端（家長資源室與祈禱室）裝設大片玻璃門窗與鋁框，中央有蓋操場開揚柱廊
+        // G/F 南向：左端家長資源室(Bay 0-1)與右端祈禱室(Bay 6-7)玻璃門窗；中央有蓋操場開揚柱廊
         [0, 1, 6, 7].forEach((idx) => {
-          const cx = bayStart + (idx + 0.5) * bayWidth;
-          b.addBox(bayWidth - 0.34, 2.25, 0.08, { pos: [cx, 1.28, 5.92], color: 0x6ba7c9, bucket: 'glass' });
-          b.addBox(bayWidth - 0.28, 0.09, 0.18, { pos: [cx, 2.42, 5.94], color: 0xdbe5eb, bucket: 'metal' });
-          b.addBox(0.06, 2.25, 0.14, { pos: [cx, 1.28, 5.94], color: 0xdbe5eb, bucket: 'metal' });
+          const cx = bayStart + (idx + 0.5) * bayW;
+          b.addBox(bayW - 0.34, floorH - 0.55, 0.08, { pos: [cx, (floorH - 0.3) / 2, 6.02], color: 0x6ba7c9, bucket: 'glass' });
+          b.addBox(bayW - 0.28, 0.08, 0.16, { pos: [cx, floorH - 0.36, 6.04], color: 0xdbe5eb, bucket: 'metal' });
+          b.addBox(0.055, floorH - 0.55, 0.12, { pos: [cx, (floorH - 0.3) / 2, 6.04], color: 0xdbe5eb, bucket: 'metal' });
         });
+        // G/F 有蓋操場北側與西側開揚低牆＋高窗（呼應 校舍.jpg 最左下方）
+        b.addBox(17.3, floorH, 0.24, { pos: [-3.67, floorH / 2, -8.02], color: 0xbfe4d2 });
+        b.addBox(0.26, floorH, 8.1, { pos: [-12.34, floorH / 2, -4.0], color: 0xbfe4d2 });
+        b.addBox(0.3, 0.52, 6.5, { pos: [-12.36, floorH * 0.68, -4.2], color: 0x5c7c91, bucket: 'glass' });
       } else if (isHallFloor) {
-        // 1/F：左 3 跨為社工室／支援組窗戶；右 5 跨為禮堂高挑大窗＋窗外分體冷氣室外機（對應 校舍_2.jpg）
+        // 1/F 南向（4.3m 高樓底）：Bay 0 為女洗手間高窗，Bay 1-7 為高挑格柵窗＋窗外 4 部冷氣主機（校舍.jpg！）
         for (let i = 0; i < 8; i++) {
-          const cx = bayStart + (i + 0.5) * bayWidth;
-          if (i < 3) {
-            addDetailedWindowBay(b, { x: cx, y: 0.14, z: 5.94, w: bayWidth - 0.32, facing: 1, hasAC: true });
+          const cx = bayStart + (i + 0.5) * bayW;
+          if (i === 0) {
+            // Bay 0 (G13→G12 女洗手間薄荷綠實牆＋高氣窗，完全符合 校舍.jpg & 校舍_2.jpg 左下角！)
+            b.addBox(bayW - 0.26, floorH, 0.26, { pos: [cx, floorH / 2, 6.02], color: 0xbfe4d2 });
+            b.addBox(bayW - 0.42, 0.48, 0.08, { pos: [cx, floorH - 0.52, 6.06], color: 0x5c7c91, bucket: 'glass' });
           } else {
             addHallTallWindowBay(b, {
               x: cx,
-              y: 0.14,
-              z: 5.94,
-              w: bayWidth - 0.32,
-              hasOutdoorUnit: i >= 3 && i <= 6,
+              y: 0.12,
+              z: 6.02,
+              w: bayW - 0.3,
+              floorH: floorH - 0.12,
+              hasOutdoorUnit: i >= 2 && i <= 5,
             });
           }
         }
+        // 1/F 大禮堂北牆與西牆（薄荷綠外牆＋頂部氣窗，與 校舍.jpg 左下方完全一致！）
+        b.addBox(17.3, floorH, 0.26, { pos: [-3.67, floorH / 2, -8.02], color: 0xbfe4d2 });
+        b.addBox(0.28, floorH, 8.1, { pos: [-12.34, floorH / 2, -4.0], color: 0xbfe4d2 });
+        for (let k = 0; k < 5; k++) {
+          b.addBox(2.4, 0.62, 0.08, { pos: [-9.8 + k * 3.1, floorH * 0.72, -8.08], color: 0x5f99bc, bucket: 'glass' });
+        }
       } else {
-        // 2/F ~ 6/F：每層 8 跨完整高細節立體窗戶（含窗框、窗台、遮陽簷、藍灰玻璃、窗櫺與冷氣機）
+        // 2/F ~ 6/F 南向：每層 8 跨完整高細節立體窗戶（含窗框、窗台、遮陽簷、藍灰玻璃、窗櫺與冷氣機）
         for (let i = 0; i < 8; i++) {
-          const cx = bayStart + (i + 0.5) * bayWidth;
-          addDetailedWindowBay(b, { x: cx, y: 0.14, z: 5.94, w: bayWidth - 0.32, facing: 1, hasAC: true });
+          const cx = bayStart + (i + 0.5) * bayW;
+          addDetailedWindowBay(b, {
+            x: cx,
+            y: 0.12,
+            z: 6.02,
+            w: bayW - 0.3,
+            floorH: floorH - 0.12,
+            facing: 1,
+            hasAC: true,
+          });
         }
       }
 
-      // 中央副翼（Bays 5–6）北向 4 跨立體窗戶＋西端山牆
+      // 中央後翼（x01/x02 / 圖書館 / 校務處）北向 4 跨立體窗戶＋西端山牆
       for (let i = 0; i < 4; i++) {
-        const cx = 6.0 + (i + 0.5) * 2.25;
+        const cx = 5.15 + (i + 0.5) * 2.35;
         addDetailedWindowBay(b, {
           x: cx,
-          y: 0.14,
-          z: -6.22,
-          w: 1.94,
+          y: 0.12,
+          z: -8.02,
+          w: 2.08,
+          floorH: floorH - 0.12,
           facing: -1,
           hasAC: !isGround,
           spandrelColor: isGround ? 0xf2f4f2 : 0xc4e5d3,
         });
       }
-      b.addBox(0.32, FLOOR_HEIGHT, 5.0, { pos: [5.9, FLOOR_HEIGHT / 2, -3.8], color: 0xf7f9fa });
+      b.addBox(0.28, floorH, 8.0, { pos: [5.0, floorH / 2, -4.08], color: 0xf7f9fa });
 
-      // 東翼（Bay 7：1/F ~ 6/F）精細白框＋薄荷綠嵌板與側向開放走廊（還原 校舍_3.jpg 右側高樓）
+      // 東翼新翼（107~607，1/F ~ 6/F）南面雙窗與東側薄荷綠嵌板立面（還原 校舍_3.jpg）
       if (!isGround) {
-        // 南立面：左半雙跨淺綠嵌板窗、右半純白豎柱與凹廊
-        [14.95, 17.25, 19.55].forEach((px) => {
-          b.addBox(0.36, FLOOR_HEIGHT, 0.48, { pos: [px, FLOOR_HEIGHT / 2, 6.02], color: 0xffffff });
+        [14.34, 16.43, 18.54].forEach((px) => {
+          b.addBox(0.32, floorH, 0.44, { pos: [px, floorH / 2, 7.26], color: 0xffffff });
         });
-        addDetailedWindowBay(b, { x: 16.1, y: 0.14, z: 5.94, w: 1.94, facing: 1, hasAC: levelIndex === 1 });
-        addDetailedWindowBay(b, { x: 18.4, y: 0.14, z: 5.94, w: 1.94, facing: 1, hasAC: levelIndex === 1 });
-        // 東側面白色外框＋淺綠立面嵌板（對應 校舍_3.jpg 右側面）
-        b.addBox(0.32, FLOOR_HEIGHT, 5.05, { pos: [19.58, FLOOR_HEIGHT / 2, 3.6], color: 0xf7f9fa });
-        b.addBox(0.36, 1.55, 3.3, { pos: [19.62, 1.35, 3.6], color: 0xd5eadc });
-        b.addBox(0.42, 0.16, 5.2, { pos: [19.6, FLOOR_HEIGHT - 0.12, 3.6], color: 0xffffff });
+        addDetailedWindowBay(b, {
+          x: 15.38,
+          y: 0.12,
+          z: 7.2,
+          w: 1.82,
+          floorH: floorH - 0.12,
+          facing: 1,
+          hasAC: isHallFloor,
+        });
+        addDetailedWindowBay(b, {
+          x: 17.48,
+          y: 0.12,
+          z: 7.2,
+          w: 1.82,
+          floorH: floorH - 0.12,
+          facing: 1,
+          hasAC: isHallFloor,
+        });
+        // 東側面純白框架＋薄荷綠立面嵌板（對應 校舍_3.jpg 右側面）
+        b.addBox(0.3, floorH, 5.65, { pos: [18.56, floorH / 2, 4.45], color: 0xf7f9fa });
+        b.addBox(0.34, floorH * 0.56, 3.6, { pos: [18.6, floorH * 0.48, 4.45], color: 0xd5eadc });
+        b.addBox(0.38, 0.14, 5.8, { pos: [18.58, floorH - 0.08, 4.45], color: 0xffffff });
       }
 
-      // 中庭北向貫通走廊立體欄杆
-      addCorridorRailing(b, {
-        xStart: -11.8,
-        xEnd: 15.0,
-        y: 0.16,
-        z: -1.42,
-        accentColor: floorCfg?.accentColor ? new THREE.Color(floorCfg.accentColor).lerp(new THREE.Color(0xffffff), 0.62) : 0xcfe8d8,
-      });
+      // 2/F ~ 6/F 走廊北向欄杆（俯瞰 2/F 禮堂天台平台！）
+      if (!isGround && !isHallFloor) {
+        addCorridorRailing(b, {
+          xStart: -12.2,
+          xEnd: 4.9,
+          y: 0.12,
+          z: -0.05,
+          accentColor: floorCfg?.accentColor
+            ? new THREE.Color(floorCfg.accentColor).lerp(new THREE.Color(0xffffff), 0.62)
+            : 0xcfe8d8,
+        });
+      }
 
-      // 將整層靜態建築外殼合併為僅 3~4 個 Draw Calls 的群組！
       group.add(b.build({ name: `Shell_${floorId}` }));
 
       // --- 6.4 建構該層每間用室的互動地板與高細節微縮家具 ---
       const floorRooms = this.campusData.rooms.filter((r) => r.floorId === floorId);
       floorRooms.forEach((room) => {
-        this._buildInteractiveRoom(group, room, baseY);
+        this._buildInteractiveRoom(group, room, baseY, floorH);
       });
 
-      this.floorGroups.set(floorId, { group, baseY, levelIndex });
+      this.floorGroups.set(floorId, { group, baseY, floorH, levelIndex });
       this.proceduralCampusGroup.add(group);
     });
 
-    // --- 6.5 地下東翼正門雙語牌樓、深啡校門與藍色遮陽篷（還原 校舍_3.jpg）---
+    // --- 6.5 2/F 禮堂天台平台（位於 y = 5.60，切換至 G/F 或 1/F 時自動掀開以露出一樓大禮堂！）---
+    const f2Cfg = this.campusData.floors.find((f) => f.id === '2F');
+    this.hallFlatRoofGroup = createHallFlatRoof(f2Cfg ? f2Cfg.elevation : 5.6);
+    this.proceduralCampusGroup.add(this.hallFlatRoofGroup);
+
+    // --- 6.6 地下東翼正門雙語牌樓、深啡校門與藍色遮陽篷（還原 校舍_3.jpg）---
     this.entranceLandmark = createEastMainEntranceLandmark();
     this.proceduralCampusGroup.add(this.entranceLandmark);
 
-    // --- 6.6 高細節天台微縮設施（冷氣室外機、儲水塔、太陽能板、天台花槽、安全圍欄）---
-    this.roofGroup = createDetailedRooftop(FLOOR_ORDER.length * FLOOR_HEIGHT);
+    // --- 6.7 高細節天台微縮設施（含高出主樓一整層的東翼頂層與水塔，對應 ELEVATION E2 & 校舍_2.jpg）---
+    const f6Cfg = this.campusData.floors.find((f) => f.id === '6F');
+    const mainRoofY = f6Cfg ? f6Cfg.elevation + f6Cfg.height : 17.1;
+    this.roofGroup = createDetailedRooftop(mainRoofY);
     this.proceduralCampusGroup.add(this.roofGroup);
 
-    // --- 6.7 西側外牆「彩雲聖若瑟小學」直排立體招牌與 CWSJ 雲朵校徽（還原 校舍.jpg）---
-    this._buildWestFacadeSign();
+    // --- 6.8 西側外牆「彩雲聖若瑟小學」直排立體招牌與 CWSJ 雲朵校徽（精準還原 校舍.jpg！）---
+    this._buildWestFacadeSign(mainRoofY);
   }
 
   /**
-   * 建構單一互動用室：彩色室內地板 + 透視隔間矮牆 + 高細節多組件微縮家具 + 碰撞熱區
+   * 建構單一互動用室：實景配色地板 + 低矮透視隔間牆 + 高細節微縮家具 + 碰撞熱區
    */
-  _buildInteractiveRoom(floorGroup, room, floorBaseY) {
+  _buildInteractiveRoom(floorGroup, room, floorBaseY, floorH) {
     const { x, z, w, d } = room.bounds;
-    const roomColor = new THREE.Color(room.color || '#4ca3dd');
+    const accentColor = new THREE.Color(room.color || '#4ca3dd');
+    const baseFloorColor = room.floorColor
+      ? new THREE.Color(room.floorColor)
+      : accentColor.clone().lerp(new THREE.Color(0xffffff), 0.44);
 
     const roomGroup = new THREE.Group();
     roomGroup.position.set(x, 0, z);
 
-    // 1. 室內彩色主題地板（懸停／選取時發光提示）
+    // 1. 實景配色地板（懸停／選取時散發柔和主題發光提示）
     const floorMat = new THREE.MeshStandardMaterial({
-      color: roomColor.clone().lerp(new THREE.Color(0xffffff), 0.44),
+      color: baseFloorColor,
       roughness: 0.56,
       metalness: 0.04,
-      emissive: roomColor.clone(),
+      emissive: accentColor.clone(),
       emissiveIntensity: 0.03,
     });
     const floorPlate = new THREE.Mesh(
-      new RoundedBoxGeometry(w - 0.22, 0.16, d - 0.22, 2, 0.04),
+      new RoundedBoxGeometry(w - 0.14, 0.14, d - 0.14, 2, 0.035),
       floorMat
     );
-    floorPlate.position.y = 0.34;
+    floorPlate.position.y = 0.3;
     floorPlate.receiveShadow = true;
     roomGroup.add(floorPlate);
 
-    // 2. 低矮透視隔間牆（含踢腳線與頂部壓條，保留俯視全景視野）
+    // 2. 低矮透視隔間牆（保留俯視全景視野，不遮擋精細室內家具）
     const wallMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.65,
       transparent: true,
       opacity: 0.72,
     });
-    const wallH = 1.38;
+    const wallH = Math.min(1.22, floorH * 0.52);
     [-1, 1].forEach((side) => {
-      const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.12, wallH, d - 0.34), wallMat);
-      partWall.position.set(side * ((w - 0.24) / 2), 0.34 + wallH / 2, 0);
+      const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.1, wallH, d - 0.24), wallMat);
+      partWall.position.set(side * ((w - 0.16) / 2), 0.3 + wallH / 2, 0);
       roomGroup.add(partWall);
     });
 
-    // 3. 高細節多組件低多邊形室內家具（由 js/models.js 生成並自動合併降低 Draw Call）
+    // 3. 高細節多組件低多邊形室內家具（依實景相片量身訂造）
     const furnitureGroup = createRoomInteriorFurniture(room);
     roomGroup.add(furnitureGroup);
 
-    // 4. 透明 Raycaster 點擊熱區（方便手指與滑鼠精準點擊）
+    // 4. 透明 Raycaster 點擊熱區
     const hitMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w - 0.08, FLOOR_HEIGHT - 0.22, d - 0.08),
+      new THREE.BoxGeometry(w - 0.06, floorH - 0.18, d - 0.06),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
     );
-    hitMesh.position.y = FLOOR_HEIGHT / 2;
+    hitMesh.position.y = floorH / 2;
     hitMesh.userData = { roomId: room.id, floorId: room.floorId };
     roomGroup.add(hitMesh);
 
-    // 5. 若該用室包含學科小遊戲，加上緩慢自轉的翡翠發光菱形熱點
+    // 5. 若用室含學科小遊戲，加上緩慢自轉的翡翠發光菱形熱點
     if (room.game) {
       const gem = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.3, 0),
+        new THREE.OctahedronGeometry(0.26, 0),
         new THREE.MeshStandardMaterial({
           color: 0x10b981,
           emissive: 0x059669,
@@ -604,9 +650,11 @@ export class CampusSceneManager {
           flatShading: true,
         })
       );
-      gem.position.set(0, 1.92, 0);
+      const gemY = Math.min(1.85, floorH * 0.74);
+      gem.position.set(0, gemY, 0);
       roomGroup.add(gem);
       roomGroup.userData.gameGem = gem;
+      roomGroup.userData.gemBaseY = gemY;
     }
 
     floorGroup.add(roomGroup);
@@ -617,7 +665,9 @@ export class CampusSceneManager {
       roomGroup,
       hitMesh,
       highlightMat: floorMat,
-      anchorPos: new THREE.Vector3(x, floorBaseY + 2.4, z),
+      floorBaseY,
+      floorH,
+      anchorPos: new THREE.Vector3(x, floorBaseY + floorH * 0.88, z),
       pinEl: null,
       _lastVisible: null,
       _lastSx: null,
@@ -626,13 +676,12 @@ export class CampusSceneManager {
   }
 
   /**
-   * 建構西側外牆「彩雲聖若瑟小學」直排招牌與真實 CWSJ 雲朵校徽（對應 校舍.jpg & 校舍_1.jpg）
+   * 建構西側外牆「彩雲聖若瑟小學」直排招牌與真實 CWSJ 雲朵校徽（精準還原 校舍.jpg：位於面向籃球場的西側面！）
    */
-  _buildWestFacadeSign() {
+  _buildWestFacadeSign(mainRoofY) {
     const signGroup = new THREE.Group();
     signGroup.name = 'SchoolFacadeSign';
 
-    // 直排校名 CanvasTexture
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 1024;
@@ -652,21 +701,23 @@ export class CampusSceneManager {
     const signTex = new THREE.CanvasTexture(canvas);
     signTex.colorSpace = THREE.SRGBColorSpace;
     const signPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.1, 8.6),
+      new THREE.PlaneGeometry(1.9, 7.6),
       new THREE.MeshStandardMaterial({ map: signTex, transparent: true, roughness: 0.4 })
     );
-    signPlane.position.set(-13.4, 14.3, 6.24);
+    // 貼於主校舍純白西端牆（x = -15.14，面向 -X 籃球場方向，與 校舍.jpg 100% 吻合！）
+    signPlane.position.set(-15.15, mainRoofY * 0.64, 4.1);
+    signPlane.rotation.y = -Math.PI / 2;
     signGroup.add(signPlane);
 
-    // 載入 CWSJ 雲朵校徽
     const texLoader = new THREE.TextureLoader();
     texLoader.load(this.campusData.school.logo, (logoTex) => {
       logoTex.colorSpace = THREE.SRGBColorSpace;
       const logoPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.25, 1.3),
+        new THREE.PlaneGeometry(2.15, 1.24),
         new THREE.MeshStandardMaterial({ map: logoTex, transparent: true, roughness: 0.35 })
       );
-      logoPlane.position.set(-13.4, 19.75, 6.24);
+      logoPlane.position.set(-15.15, mainRoofY * 0.91, 4.1);
+      logoPlane.rotation.y = -Math.PI / 2;
       signGroup.add(logoPlane);
     });
 
@@ -709,11 +760,11 @@ export class CampusSceneManager {
 
   _setupSelectionRing() {
     this.selectionRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.92, 1.28, 28),
+      new THREE.RingGeometry(0.88, 1.24, 28),
       new THREE.MeshBasicMaterial({
         color: 0x10b981,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.82,
         side: THREE.DoubleSide,
       })
     );
@@ -723,7 +774,7 @@ export class CampusSceneManager {
   }
 
   /* ==========================================================================
-     8. 樓層切換與 GSAP 分層透視動畫
+     8. 樓層切換與 GSAP 分層透視動畫（含 2/F 禮堂天台自動掀開！）
      ========================================================================== */
   setFloor(floorId, { animateCamera = true } = {}) {
     this.activeFloorId = floorId;
@@ -734,7 +785,7 @@ export class CampusSceneManager {
 
     this.floorGroups.forEach(({ group, baseY, levelIndex }) => {
       const shouldHide = !isOverview && levelIndex > targetLevel;
-      const targetY = shouldHide ? baseY + 16 : baseY;
+      const targetY = shouldHide ? baseY + 15 : baseY;
 
       if (hasGSAP) {
         if (!shouldHide) group.visible = true;
@@ -752,13 +803,33 @@ export class CampusSceneManager {
       }
     });
 
+    // 2/F 禮堂天台平台：查看 G/F 或 1/F 時自動向上揭開，讓大禮堂與有蓋操場一覽無遺！
+    if (this.hallFlatRoofGroup) {
+      const flatBaseY = this.hallFlatRoofGroup.userData.baseY;
+      const hideFlatRoof = !isOverview && targetLevel < 2;
+      if (hasGSAP) {
+        if (!hideFlatRoof) this.hallFlatRoofGroup.visible = true;
+        window.gsap.to(this.hallFlatRoofGroup.position, {
+          y: hideFlatRoof ? flatBaseY + 15 : flatBaseY,
+          duration: 0.76,
+          ease: 'power2.inOut',
+          onComplete: () => {
+            if (hideFlatRoof) this.hallFlatRoofGroup.visible = false;
+          },
+        });
+      } else {
+        this.hallFlatRoofGroup.position.y = hideFlatRoof ? flatBaseY + 15 : flatBaseY;
+        this.hallFlatRoofGroup.visible = !hideFlatRoof;
+      }
+    }
+
     if (this.roofGroup) {
       const roofBaseY = this.roofGroup.userData.baseY;
       const hideRoof = !isOverview;
       if (hasGSAP) {
         if (!hideRoof) this.roofGroup.visible = true;
         window.gsap.to(this.roofGroup.position, {
-          y: hideRoof ? roofBaseY + 16 : roofBaseY,
+          y: hideRoof ? roofBaseY + 15 : roofBaseY,
           duration: 0.75,
           ease: 'power2.inOut',
           onComplete: () => {
@@ -784,7 +855,7 @@ export class CampusSceneManager {
     if (!entry) return;
 
     this.selectedRoomId = roomId;
-    const { data, anchorPos } = entry;
+    const { data, floorBaseY, floorH } = entry;
 
     if (this.activeFloorId !== data.floorId) {
       this.setFloor(data.floorId, { animateCamera: false });
@@ -794,19 +865,21 @@ export class CampusSceneManager {
 
     if (this.selectionRing) {
       this.selectionRing.visible = true;
-      this.selectionRing.position.set(data.bounds.x, anchorPos.y - 1.9, data.bounds.z);
+      this.selectionRing.position.set(data.bounds.x, floorBaseY + 0.42, data.bounds.z);
     }
 
     const isDesktop = window.innerWidth >= 768;
-    const offsetX = isDesktop ? 5.2 : 3.0;
+    const roomSpan = Math.max(data.bounds.w, data.bounds.d);
+    const zoomDist = Math.max(11.5, roomSpan * 1.15);
+    const offsetX = isDesktop ? 4.4 : 2.6;
     const camPos = [
-      data.bounds.x + offsetX + 5.2,
-      anchorPos.y + 8.8,
-      data.bounds.z + 13.0,
+      data.bounds.x + offsetX + zoomDist * 0.34,
+      floorBaseY + floorH + zoomDist * 0.72,
+      data.bounds.z + zoomDist * 0.95,
     ];
     const targetPos = [
-      data.bounds.x + (isDesktop ? 2.1 : 0),
-      anchorPos.y - 1.15,
+      data.bounds.x + (isDesktop ? 1.8 : 0),
+      floorBaseY + floorH * 0.42,
       data.bounds.z,
     ];
 
@@ -878,7 +951,6 @@ export class CampusSceneManager {
       if (!this.isPointerDown) return;
       this.isPointerDown = false;
 
-      // 位移 >= 5px 視為拖曳旋轉視角，不觸發用室彈窗
       const dx = e.clientX - this.pointerDownPos.x;
       const dy = e.clientY - this.pointerDownPos.y;
       if (Math.hypot(dx, dy) >= 5) return;
@@ -943,7 +1015,7 @@ export class CampusSceneManager {
   }
 
   /* ==========================================================================
-     10. 渲染循環與暫停控制（節省 iPad 電量與記憶體）
+     10. 渲染循環與暫停控制
      ========================================================================== */
   setPaused(paused) {
     if (this.isPaused === paused) return;
@@ -998,7 +1070,7 @@ export class CampusSceneManager {
       const gem = roomGroup.userData.gameGem;
       if (gem) {
         gem.rotation.y = elapsed * 1.6;
-        gem.position.y = 1.92 + Math.sin(elapsed * 2.6) * 0.13;
+        gem.position.y = (roomGroup.userData.gemBaseY || 1.7) + Math.sin(elapsed * 2.6) * 0.12;
       }
     });
   }
@@ -1058,7 +1130,6 @@ export class CampusSceneManager {
     ctx.fillStyle = '#e5dccb';
     ctx.fillRect(0, 0, 256, 256);
 
-    // 交錯暖色人行磚紋理（呼應 校舍_3.jpg 前庭地磚）
     ctx.strokeStyle = 'rgba(135, 118, 96, 0.25)';
     ctx.lineWidth = 2;
     for (let y = 0; y < 256; y += 32) {
@@ -1084,11 +1155,6 @@ export class CampusSceneManager {
 
   /* ==========================================================================
      11. 【預留升級接口】一鍵載入 Blender 烘焙光影 `.glb` 校舍模型
-     ==========================================================================
-     使用步驟：
-     1. 將 Blender 匯出並啟用 Draco 壓縮的 `.glb` 放入 `assets/models/cwsj-campus.glb`
-     2. 取消下方函式內部的註解，並於 js/main.js 呼叫：
-        await sceneManager.loadCustomGLBModel('assets/models/cwsj-campus.glb');
      ========================================================================== */
   async loadCustomGLBModel(path) {
     /*

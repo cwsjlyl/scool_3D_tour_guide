@@ -1,6 +1,7 @@
 {
   "_guide": {
     "說明": "此檔案為彩雲聖若瑟小學 3D 虛擬校園導覽的唯一資料來源（數據與畫面完全分離）。",
+    "圖則比例基準": "依《學校圖則.pdf》（AB/5221 GP008–GP015，1m = 0.72 Three.js 單位）還原真實開間、進深與樓層高度（G/F 3.45m、1/F 禮堂層 4.30m、2/F–6/F 3.20m）；用室名稱與用途嚴格對應《2627學校平面圖_new.pdf》。",
     "如何新增或修改用室": "在 rooms 陣列中新增或編輯物件，填寫 id、floorId、code、name、bounds（x/z/w/d 3D 空間位置）與 description 即可。",
     "如何替換實景相片": "將壓縮後的 WebP/JPG 相片放入 assets/photos/，再修改對應用室的 photos 陣列路徑。",
     "如何替換小遊戲網址": "修改對應用室中的 game.gameUrl，openMode 可設為 'embed'（校內全螢幕 Iframe 遊玩）或 'newTab'（直接另開新分頁）。若用室沒有小遊戲，將 game 設為 null 即可。"
@@ -14,8 +15,8 @@
     "logo": "assets/photos/cwsj-logo.png",
     "exteriorPhoto": "assets/photos/campus-exterior.webp",
     "defaultCamera": {
-      "position": [26, 24, 34],
-      "target": [1.5, 8.5, 0.5]
+      "position": [25, 22, 33],
+      "target": [0.5, 7.2, 0.2]
     }
   },
   "floors": [
@@ -25,12 +26,13 @@
       "fullName": "校園全景鳥瞰",
       "levelIndex": 7,
       "elevation": 0,
+      "height": 19.6,
       "accentColor": "#2e8b6f",
       "corridorPhoto": "assets/photos/campus-exterior.webp",
-      "summary": "瀏覽彩雲聖若瑟小學七層主校舍、有蓋操場與戶外籃球場全景。",
+      "summary": "依建築圖則真實比例還原彩雲聖若瑟小學主校舍、一樓大禮堂平台、東翼新翼大樓與戶外籃球場。",
       "camera": {
-        "position": [26, 24, 34],
-        "target": [1.5, 8.5, 0.5]
+        "position": [25, 22, 33],
+        "target": [0.5, 7.2, 0.2]
       }
     },
     {
@@ -38,13 +40,14 @@
       "label": "6/F",
       "fullName": "六樓（高小課室及桌遊活動樓層）",
       "levelIndex": 6,
-      "elevation": 18.6,
+      "elevation": 14.8,
+      "height": 2.3,
       "accentColor": "#5b8fd9",
       "corridorPhoto": "assets/photos/corridor-6f.webp",
       "summary": "設有 5C、5D、6A–6C 高小課室，以及 601、606 多用途活動室（桌遊空間）。",
       "camera": {
-        "position": [8, 35.5, 22],
-        "target": [2.5, 19.2, 0.5]
+        "position": [6.5, 34.5, 23.5],
+        "target": [2.0, 15.4, -0.6]
       }
     },
     {
@@ -52,13 +55,14 @@
       "label": "5/F",
       "fullName": "五樓（中、高小課室樓層）",
       "levelIndex": 5,
-      "elevation": 15.5,
+      "elevation": 12.5,
+      "height": 2.3,
       "accentColor": "#4ea898",
       "corridorPhoto": "assets/photos/corridor-5f.webp",
       "summary": "設有 3A–3C、4B–4C 及 5A–5B 課室，明亮開揚的學習空間。",
       "camera": {
-        "position": [8, 32.5, 22],
-        "target": [2.5, 16.2, 0.5]
+        "position": [6.5, 32.2, 23.5],
+        "target": [2.0, 13.1, -0.6]
       }
     },
     {
@@ -66,13 +70,14 @@
       "label": "4/F",
       "fullName": "四樓（STEAM 創科、藝術與正向教育樓層）",
       "levelIndex": 4,
-      "elevation": 12.4,
+      "elevation": 10.2,
+      "height": 2.3,
       "accentColor": "#47a66a",
       "corridorPhoto": "assets/photos/corridor-4f.webp",
-      "summary": "匯聚 404–405 STEAM ROOM、401 中西樂室、402 正向室、403 視藝展覽及多用途活動室。",
+      "summary": "匯聚雙開間 404–405 STEAM ROOM、401 中西樂室、402 正向室、403 視藝展覽、406 舞蹈活動室及 407 教學資源室。",
       "camera": {
-        "position": [8, 29.5, 22],
-        "target": [2.5, 13.0, 0.5]
+        "position": [6.5, 29.9, 23.5],
+        "target": [2.0, 10.8, -0.6]
       }
     },
     {
@@ -80,13 +85,14 @@
       "label": "3/F",
       "fullName": "三樓（圖書館、中華文化與音樂樓層）",
       "levelIndex": 3,
-      "elevation": 9.3,
+      "elevation": 7.9,
+      "height": 2.3,
       "accentColor": "#3b92c4",
       "corridorPhoto": "assets/photos/corridor-3f.webp",
-      "summary": "設有寬敞溫馨的 301–302 圖書館、307 華彩軒、306 音樂室及 303–305 教員室。",
+      "summary": "設有跨兩間大教室的 301–302 圖書館、三間連通的 303–305 教員室、306 音樂室及 307 華彩軒。",
       "camera": {
-        "position": [8, 26.5, 22],
-        "target": [2.5, 9.9, 0.5]
+        "position": [6.5, 27.6, 23.5],
+        "target": [2.0, 8.5, -0.6]
       }
     },
     {
@@ -94,62 +100,63 @@
       "label": "2/F",
       "fullName": "二樓（視藝創作與初小課室樓層）",
       "levelIndex": 2,
-      "elevation": 6.2,
+      "elevation": 5.6,
+      "height": 2.3,
       "accentColor": "#d97a96",
       "corridorPhoto": "assets/photos/corridor-2f.webp",
-      "summary": "充滿彩虹壁畫氣息的樓層，設有 202 視藝室、201 文書助理辦公室及 1A–2B、4A 課室。",
+      "summary": "充滿彩虹壁畫氣息的樓層，設有蒙德里安風格 202 視藝室、201 文書助理辦公室、1A–2B 及 4A 課室，後方為禮堂天台平台。",
       "camera": {
-        "position": [8, 23.5, 22],
-        "target": [2.5, 6.8, 0.5]
+        "position": [6.5, 25.3, 23.5],
+        "target": [2.0, 6.2, -0.6]
       }
     },
     {
       "id": "1F",
       "label": "1/F",
-      "fullName": "一樓（禮堂、英語室與行政支援樓層）",
+      "fullName": "一樓（高樓底大禮堂、英語室與行政支援樓層）",
       "levelIndex": 1,
-      "elevation": 3.1,
+      "elevation": 2.5,
+      "height": 3.1,
       "accentColor": "#56ad74",
       "corridorPhoto": "assets/photos/corridor-1f.webp",
-      "summary": "設有學校禮堂、107 英語室、101 校務處、102 校長室、103 校監室、105 支援組用室及 106 社工室。",
+      "summary": "4.3 米高樓底樓層！設有宏偉學校大禮堂、107 英語室、101 校務處、102 校長室、103 校監室、105 支援組用室及 106 社工室。",
       "camera": {
-        "position": [8, 20.5, 22],
-        "target": [2.5, 3.7, 0.5]
+        "position": [6.5, 23.2, 24.5],
+        "target": [1.5, 3.6, -1.2]
       }
     },
     {
       "id": "GF",
       "label": "G/F",
-      "fullName": "地下（正門、有蓋操場與靈修空間）",
+      "fullName": "地下（正門、特大有蓋操場與靈修空間）",
       "levelIndex": 0,
       "elevation": 0,
+      "height": 2.5,
       "accentColor": "#e08d42",
       "corridorPhoto": "assets/photos/gf-covered-playground.webp",
-      "summary": "包含正門及詢問處、寬闊有蓋操場、寧靜祈禱室、家長資源室及戶外籃球場。",
+      "summary": "包含正門及詢問處、配備四線紅磚跑道的特大有蓋操場、寧靜祈禱室、家長資源室及戶外籃球場。",
       "camera": {
-        "position": [8, 17.5, 23],
-        "target": [1.0, 1.0, 1.5]
+        "position": [6.5, 20.5, 24.5],
+        "target": [1.0, 0.8, -0.5]
       }
     }
   ],
   "rooms": [
     {
-      "id": "gf-main-entrance",
+      "id": "gf-parent-resource",
       "floorId": "GF",
-      "code": "G/F 正門",
-      "name": "正門及詢問處",
-      "category": "campus",
-      "categoryLabel": "校園設施",
-      "featuredInOverview": true,
-      "color": "#f3a65e",
-      "bounds": { "x": 10.5, "z": -3.8, "w": 8.8, "d": 4.4 },
-      "description": "彩雲聖若瑟小學的迎賓大堂與詢問處，設有清晰的校園指示、榮譽展示及友善接待服務，迎接每一位學生、家長與來賓。",
-      "highlights": ["校園迎賓大堂", "訪客登記及詢問", "校舍外觀地標"],
+      "code": "G/F 家資室",
+      "name": "家長資源室",
+      "category": "support",
+      "categoryLabel": "家校合作",
+      "featuredInOverview": false,
+      "color": "#4fa89b",
+      "floorColor": "#3e6f91",
+      "bounds": { "x": -12.8, "z": 3.55, "w": 4.0, "d": 4.8 },
+      "description": "溫馨舒適的家長交流空間，配備薄荷綠大門、大型黑板與投映幕及多彩收納櫃，為家教會會議、家長義工備課與親子工作坊提供理想場地。",
+      "highlights": ["家教會專屬空間", "家長義工聚腳點", "親子教育與活動資源"],
       "photos": [
-        { "url": "assets/photos/gf-main-entrance.webp", "caption": "正門及詢問處實景" },
-        { "url": "assets/photos/campus-exterior-3.webp", "caption": "彩雲聖若瑟小學正門及雙語校名立面" },
-        { "url": "assets/photos/campus-exterior-2.webp", "caption": "主校舍正面與東翼立面全景" },
-        { "url": "assets/photos/campus-exterior.webp", "caption": "校舍與戶外籃球場鳥瞰" }
+        { "url": "assets/photos/gf-parent-resource.webp", "caption": "溫馨舒適的家長資源室" }
       ],
       "game": null
     },
@@ -161,12 +168,13 @@
       "category": "sports",
       "categoryLabel": "體育及活動",
       "featuredInOverview": true,
-      "color": "#58b985",
-      "bounds": { "x": -3.0, "z": 3.6, "w": 8.8, "d": 4.4 },
-      "description": "寬敞通風的有蓋操場讓同學無論晴雨都能盡情舒展筋骨，是小息遊戲、早會集隊及大型校園嘉年華的核心活動場地。",
-      "highlights": ["全天候有蓋空間", "小息自由活動", "大型校園活動場地"],
+      "color": "#c95f44",
+      "floorColor": "#8b4538",
+      "bounds": { "x": -4.5, "z": -0.8, "w": 12.2, "d": 13.6 },
+      "description": "貫通主校舍前後的寬敞全天候有蓋操場！鋪設防滑磚紅色四線跑道（1–4 號跑道），設有電子顯示幕小舞台與長椅，無論晴雨都能舉行早會、體適能訓練及校園嘉年華。",
+      "highlights": ["四線防滑運動跑道", "全天候特大有蓋空間", "LED 顯示舞台及集隊場地"],
       "photos": [
-        { "url": "assets/photos/gf-covered-playground.webp", "caption": "寬敞明亮的有蓋操場" },
+        { "url": "assets/photos/gf-covered-playground.webp", "caption": "配有四線黃色跑道標線的寬闊有蓋操場" },
         { "url": "assets/photos/campus-exterior.webp", "caption": "鄰近戶外籃球場與校舍前庭" }
       ],
       "game": {
@@ -178,23 +186,6 @@
       }
     },
     {
-      "id": "gf-parent-resource",
-      "floorId": "GF",
-      "code": "G/F 家資室",
-      "name": "家長資源室",
-      "category": "support",
-      "categoryLabel": "家校合作",
-      "featuredInOverview": false,
-      "color": "#f0b469",
-      "bounds": { "x": -9.75, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "溫馨舒適的家長交流空間，為家教會會議、家長義工備課、親子工作坊及閱讀分享提供理想場地，凝聚緊密家校情誼。",
-      "highlights": ["家教會專屬空間", "家長義工聚腳點", "親子教育資源"],
-      "photos": [
-        { "url": "assets/photos/gf-parent-resource.webp", "caption": "溫馨舒適的家長資源室" }
-      ],
-      "game": null
-    },
-    {
       "id": "gf-prayer-room",
       "floorId": "GF",
       "code": "G/F 祈禱室",
@@ -203,11 +194,69 @@
       "categoryLabel": "宗教及靈育",
       "featuredInOverview": false,
       "color": "#c9a0dc",
-      "bounds": { "x": 3.75, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "恬靜莊嚴的天主教靈修空間，讓師生在忙碌的校園生活中靜心祈禱、反思感恩，涵養愛主愛人與關懷社群的精神。",
-      "highlights": ["靜心祈禱空間", "宗教靈育活動", "感恩與品格培育"],
+      "floorColor": "#c99668",
+      "bounds": { "x": 4.0, "z": 3.55, "w": 4.4, "d": 4.8 },
+      "description": "恬靜莊嚴又充滿童趣溫馨的天主教靈修空間！白色磚紋主牆高掛木十字架與鮮花祭台，配以暖木地板、粉彩小圓凳、聖人畫像牆與彩虹抱枕休憩座，讓師生靜心祈禱反思。",
+      "highlights": ["白磚祭台與木十字架", "粉彩靈修小圓凳區", "聖人畫像牆與感恩角落"],
       "photos": [
-        { "url": "assets/photos/gf-prayer-room.webp", "caption": "恬靜莊嚴的校園祈禱室" }
+        { "url": "assets/photos/gf-prayer-room.webp", "caption": "恬靜溫馨的校園祈禱室" }
+      ],
+      "game": null
+    },
+    {
+      "id": "gf-main-entrance",
+      "floorId": "GF",
+      "code": "G/F 正門",
+      "name": "正門及詢問處",
+      "category": "campus",
+      "categoryLabel": "校園設施",
+      "featuredInOverview": true,
+      "color": "#f3a65e",
+      "floorColor": "#d6d9dc",
+      "bounds": { "x": 9.85, "z": -4.2, "w": 9.4, "d": 7.4 },
+      "description": "彩雲聖若瑟小學的迎賓大堂與詢問處！設有主保聖若瑟像壁龕、兩側玻璃榮譽獎盃櫃、弧形接待櫃檯及「四十五載顯承擔・篤信力學創未來」主題展板，熱情迎接每一位來賓。",
+      "highlights": ["主保聖若瑟像與獎盃櫃", "弧形訪客詢問處", "校園榮譽與核心價值展板"],
+      "photos": [
+        { "url": "assets/photos/gf-main-entrance.webp", "caption": "正門迎賓大堂、聖若瑟像與詢問處實景" },
+        { "url": "assets/photos/campus-exterior-3.webp", "caption": "彩雲聖若瑟小學正門及雙語校名立面" },
+        { "url": "assets/photos/campus-exterior-2.webp", "caption": "主校舍正面與東翼立面全景" },
+        { "url": "assets/photos/campus-exterior.webp", "caption": "校舍與戶外籃球場鳥瞰" }
+      ],
+      "game": null
+    },
+    {
+      "id": "1f-106-social-worker",
+      "floorId": "1F",
+      "code": "106 室",
+      "name": "106 社工室",
+      "category": "support",
+      "categoryLabel": "學生支援",
+      "featuredInOverview": false,
+      "color": "#eb9448",
+      "floorColor": "#dedbd2",
+      "bounds": { "x": -10.85, "z": 3.9, "w": 4.4, "d": 4.3 },
+      "description": "溫暖、私密且具安全感的駐校社工室！粉綠牆身配以明亮焦糖橙雙人沙發、滿載桌遊與公仔的木書架及迷你籃球架，細心聆聽學童與家長心聲，守護校園身心健康。",
+      "highlights": ["焦糖橙溫馨傾談沙發", "情緒支援桌遊與玩具", "駐校社工個別輔導"],
+      "photos": [
+        { "url": "assets/photos/1f-106-social-worker.webp", "caption": "溫暖放鬆的 106 社工室實景" }
+      ],
+      "game": null
+    },
+    {
+      "id": "1f-105-support",
+      "floorId": "1F",
+      "code": "105 室",
+      "name": "105 支援組用室",
+      "category": "support",
+      "categoryLabel": "學生支援",
+      "featuredInOverview": false,
+      "color": "#7ec49b",
+      "floorColor": "#e0ddd6",
+      "bounds": { "x": -5.25, "z": 3.9, "w": 6.2, "d": 4.3 },
+      "description": "專為照顧學生多元學習需要而設的支援空間！配備深藍大型壁報板、靈活摺門隔間與溫馨四人分組木桌，提供小組輔導及個別化學習教材，陪伴每位孩子按步成長。",
+      "highlights": ["多元學習小組桌椅", "彈性活動隔間", "關愛共融支援環境"],
+      "photos": [
+        { "url": "assets/photos/1f-105-support.webp", "caption": "105 支援組用室實景" }
       ],
       "game": null
     },
@@ -219,13 +268,68 @@
       "category": "campus",
       "categoryLabel": "大型場館",
       "featuredInOverview": true,
-      "color": "#58a8c7",
-      "bounds": { "x": 1.5, "z": 3.6, "w": 8.8, "d": 4.4 },
-      "description": "設備完善的學校大禮堂，配以專業音響與舞台燈光，舉行週會、典禮、才藝表演及室內體育活動，見證同學無數閃耀時刻。",
-      "highlights": ["專業舞台與音響", "典禮及才藝匯演", "室內體育活動"],
+      "color": "#c95b6b",
+      "floorColor": "#c9a374",
+      "bounds": { "x": -4.2, "z": -3.85, "w": 16.0, "d": 8.2 },
+      "description": "樓高 4.3 米的宏偉學校大禮堂！鋪設附羽毛球場標線的實木地板，西端設有大型舞台，高掛「愛主愛人・篤信力學」金字校訓、酒紅與寶藍雙層絲絨布幕、巨型 LED 螢幕及合唱階梯。",
+      "highlights": ["4.3 米高樓底實木大禮堂", "紅藍布幕舞台與巨型 LED 屏", "室內羽毛球場及典禮場地"],
       "photos": [
-        { "url": "assets/photos/1f-hall.webp", "caption": "寬敞典雅的學校禮堂" },
+        { "url": "assets/photos/1f-hall.webp", "caption": "宏偉典雅的學校禮堂與舞台實景" },
         { "url": "assets/photos/corridor-1f.webp", "caption": "一樓榮譽獎盃櫃與積木校徽牆" }
+      ],
+      "game": null
+    },
+    {
+      "id": "1f-103-supervisor",
+      "floorId": "1F",
+      "code": "103 室",
+      "name": "103 校監室",
+      "category": "admin",
+      "categoryLabel": "行政辦公室",
+      "featuredInOverview": false,
+      "color": "#7399b2",
+      "floorColor": "#d7d2c6",
+      "bounds": { "x": 6.5, "z": -4.85, "w": 3.2, "d": 6.2 },
+      "description": "校監日常辦公及會客空間，毗鄰校長室與校務處，引領學校秉持天主教辦學理念與長遠發展方向。",
+      "highlights": ["校監辦公及會客室", "毗鄰一樓行政中樞"],
+      "photos": [
+        { "url": "assets/photos/corridor-1f.webp", "caption": "一樓行政翼外積木校徽牆與獎盃展櫃" }
+      ],
+      "game": null
+    },
+    {
+      "id": "1f-102-principal",
+      "floorId": "1F",
+      "code": "102 室",
+      "name": "102 校長室",
+      "category": "admin",
+      "categoryLabel": "行政辦公室",
+      "featuredInOverview": false,
+      "color": "#648ca8",
+      "floorColor": "#d7d2c6",
+      "bounds": { "x": 9.9, "z": -4.85, "w": 3.2, "d": 6.2 },
+      "description": "校長辦公及接待師生、家長與社區夥伴的溫馨空間，推動創新教學與全人教育發展。",
+      "highlights": ["校長辦公室與會談區", "校政領導與家校交流"],
+      "photos": [
+        { "url": "assets/photos/corridor-1f.webp", "caption": "一樓校務處與校長室外榮譽展櫃" }
+      ],
+      "game": null
+    },
+    {
+      "id": "1f-101-office",
+      "floorId": "1F",
+      "code": "101 室",
+      "name": "101 校務處",
+      "category": "admin",
+      "categoryLabel": "行政辦公室",
+      "featuredInOverview": false,
+      "color": "#7ea3b8",
+      "floorColor": "#d8dde0",
+      "bounds": { "x": 13.15, "z": -4.85, "w": 2.9, "d": 6.2 },
+      "description": "學校日常行政與師生支援中樞，處理學籍、通告、校園運作及家長查詢，門外走廊設有極具特色的彩雲積木校徽牆與學生榮譽獎盃櫃。",
+      "highlights": ["日常校務與家長服務", "積木校徽與獎盃展櫃"],
+      "photos": [
+        { "url": "assets/photos/corridor-1f.webp", "caption": "一樓校務處外積木校徽牆與獎盃展櫃" }
       ],
       "game": null
     },
@@ -238,9 +342,10 @@
       "categoryLabel": "語文特別室",
       "featuredInOverview": true,
       "color": "#f28b50",
-      "bounds": { "x": 17.25, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "色彩繽紛的沉浸式英語學習天地！配備模組化六角分組桌椅、互動投映設備及豐富英語情景佈置，讓同學在愉快遊戲與對話中自信說英語。",
-      "highlights": ["色彩模組分組桌", "沉浸式英語語境", "外籍老師互動課堂"],
+      "floorColor": "#dfdcd3",
+      "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
+      "description": "色彩繽紛的沉浸式英語學習天地！配備橙、青綠、亮黃與粉藍六角模組分組桌、寶藍學生椅及整排淺木儲物櫃，讓同學在愉快遊戲與對話中自信說英語。",
+      "highlights": ["四色六角模組分組桌", "沉浸式英語互動語境", "外籍老師活動課堂"],
       "photos": [
         { "url": "assets/photos/1f-107-english.webp", "caption": "色彩繽紛的 107 英語室" },
         { "url": "assets/photos/corridor-1f.webp", "caption": "一樓校舍走廊實景" }
@@ -254,53 +359,84 @@
       }
     },
     {
-      "id": "1f-105-support",
-      "floorId": "1F",
-      "code": "105 室",
-      "name": "105 支援組用室",
-      "category": "support",
-      "categoryLabel": "學生支援",
+      "id": "2f-206-2b",
+      "floorId": "2F",
+      "code": "206 室",
+      "name": "206 課室（2B）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
       "featuredInOverview": false,
-      "color": "#7ec49b",
-      "bounds": { "x": -5.25, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "專為照顧學生多元學習需要而設的支援空間，提供小組輔導、感統訓練及個別化學習教材，陪伴每位孩子按步成長。",
-      "highlights": ["多元學習支援", "小組個別輔導", "關愛共融環境"],
+      "color": "#89c958",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": -12.34, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "二年級 2B 班課室，採用清新草綠色學生桌椅、深藍色班級壁報板與電子互動教學大屏，助同學在互動合作中探索自然與生活知識。",
+      "highlights": ["2B 班專屬課室", "草綠小組協作課桌椅", "電子互動教學大屏"],
       "photos": [
-        { "url": "assets/photos/1f-105-support.webp", "caption": "105 支援組用室實景" }
+        { "url": "assets/photos/classroom-standard.webp", "caption": "草綠桌椅與藍地板標準課室實景" },
+        { "url": "assets/photos/corridor-2f.webp", "caption": "二樓繽紛彩虹走廊" }
+      ],
+      "game": {
+        "title": "小二四季探索小遊戲",
+        "subject": "常識／科學科",
+        "description": "跟著四季更迭探索大自然奧秘，認識春、夏、秋、冬的氣候與生活智慧！",
+        "gameUrl": "https://cwsjlyl.github.io/P2-four-seasons-game/",
+        "openMode": "embed"
+      }
+    },
+    {
+      "id": "2f-205-2a",
+      "floorId": "2F",
+      "code": "205 室",
+      "name": "205 課室（2A）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
+      "featuredInOverview": false,
+      "color": "#94cf65",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": -7.02, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "二年級 2A 班課室，採光充沛並配以靈活分組課桌椅及大型互動電子螢幕，讓初小課堂充滿笑聲與啟發。",
+      "highlights": ["2A 班專屬課室", "互動電子白板", "二樓彩虹走廊相連"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" },
+        { "url": "assets/photos/corridor-2f.webp", "caption": "二樓繽紛彩虹走廊" }
       ],
       "game": null
     },
     {
-      "id": "1f-106-social-worker",
-      "floorId": "1F",
-      "code": "106 室",
-      "name": "106 社工室",
-      "category": "support",
-      "categoryLabel": "學生支援",
+      "id": "2f-204-1b",
+      "floorId": "2F",
+      "code": "204 室",
+      "name": "204 課室（1B）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
       "featuredInOverview": false,
-      "color": "#87c9b8",
-      "bounds": { "x": -9.75, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "溫暖、私密且具安全感的駐校社工室，設有輕鬆傾談區與情緒支援玩具，細心聆聽學童與家長心聲，守護校園身心健康。",
-      "highlights": ["駐校社工輔導", "情緒支援角落", "安全私密傾談空間"],
+      "color": "#f4b97c",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": -1.7, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "一年級 1B 班課室，溫馨明亮的學習天地，幫助剛踏入小學階段的孩子建立良好學習習慣與同儕友誼。",
+      "highlights": ["1B 班專屬課室", "初小溫馨啟蒙環境", "自然採光雙窗"],
       "photos": [
-        { "url": "assets/photos/1f-106-social-worker.webp", "caption": "106 社工室實景" }
+        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" },
+        { "url": "assets/photos/corridor-2f.webp", "caption": "二樓繽紛彩虹走廊" }
       ],
       "game": null
     },
     {
-      "id": "1f-admin-wing",
-      "floorId": "1F",
-      "code": "101–103 室",
-      "name": "校務處・校長室・校監室",
-      "category": "admin",
-      "categoryLabel": "行政辦公室",
+      "id": "2f-203-1a",
+      "floorId": "2F",
+      "code": "203 室",
+      "name": "203 課室（1A）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
       "featuredInOverview": false,
-      "color": "#7ea3b8",
-      "bounds": { "x": 10.5, "z": -3.8, "w": 8.8, "d": 4.4 },
-      "description": "學校日常行政中樞，包含 101 校務處、102 校長室及 103 校監室，並於一樓走廊設有充滿特色的彩雲積木校徽牆與學生榮譽獎盃櫃。",
-      "highlights": ["101 校務處", "102 校長室・103 校監室", "積木校徽與獎盃展櫃"],
+      "color": "#f2aa6b",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 3.62, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "一年級 1A 班課室，毗鄰中央樓梯與彩虹壁畫走廊，讓小一新生在輕鬆愉悅的氛圍中展開小學探索旅程。",
+      "highlights": ["1A 班專屬課室", "互動電子教學設備", "鄰近彩虹壁畫走廊"],
       "photos": [
-        { "url": "assets/photos/corridor-1f.webp", "caption": "一樓校務處外積木校徽牆與獎盃展櫃" }
+        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" },
+        { "url": "assets/photos/corridor-2f.webp", "caption": "二樓繽紛彩虹走廊" }
       ],
       "game": null
     },
@@ -312,12 +448,13 @@
       "category": "arts",
       "categoryLabel": "藝術創作",
       "featuredInOverview": true,
-      "color": "#eb7d99",
-      "bounds": { "x": 8.25, "z": -3.8, "w": 4.2, "d": 4.4 },
-      "description": "激發無限創意與美感體驗的視藝創作室！配備寬大繪畫工作枱、多元創作媒介與作品展示牆，走廊外更有活潑童趣的彩虹校園壁畫。",
-      "highlights": ["寬敞藝術工作枱", "多元視覺藝術媒材", "二樓彩虹主題壁畫"],
+      "color": "#e65b6c",
+      "floorColor": "#d7dce0",
+      "bounds": { "x": 7.45, "z": -4.85, "w": 4.6, "d": 6.2 },
+      "description": "極具設計感的蒙德里安（Mondrian）主題視藝創作室！以紅、黃、藍、白、黑幾何色塊打造收納展示櫃、主題立柱與大型畫枱，配合簡約幾何燈框，激發無限美感創意。",
+      "highlights": ["蒙德里安紅黃藍幾何設計", "大型藝術分組工作枱", "作品展示櫃與二樓彩虹壁畫"],
       "photos": [
-        { "url": "assets/photos/2f-202-visual-arts.webp", "caption": "202 視藝室實景" },
+        { "url": "assets/photos/2f-202-visual-arts.webp", "caption": "蒙德里安風格的 202 視藝室實景" },
         { "url": "assets/photos/corridor-2f.webp", "caption": "二樓走廊彩虹童趣壁畫" }
       ],
       "game": null
@@ -331,37 +468,14 @@
       "categoryLabel": "行政支援",
       "featuredInOverview": false,
       "color": "#a8b4c4",
-      "bounds": { "x": 12.75, "z": -3.8, "w": 4.2, "d": 4.4 },
-      "description": "支援全校教學教材印製、活動行政及校務運作的後勤辦公室，毗鄰二樓彩虹壁畫走廊。",
-      "highlights": ["教學行政支援", "教材製作與協調"],
+      "floorColor": "#cfd6dd",
+      "bounds": { "x": 12.25, "z": -4.85, "w": 4.6, "d": 6.2 },
+      "description": "支援全校教學教材印製、活動行政及校務運作的後勤辦公室，毗鄰二樓視藝室與彩虹壁畫走廊。",
+      "highlights": ["教學教材印製與支援", "活動後勤協調中心"],
       "photos": [
         { "url": "assets/photos/corridor-2f.webp", "caption": "二樓 201 室外走廊與壁畫" }
       ],
       "game": null
-    },
-    {
-      "id": "2f-junior-classrooms",
-      "floorId": "2F",
-      "code": "203–206 室",
-      "name": "初小課室區（1A・1B・2A・2B）",
-      "category": "classroom",
-      "categoryLabel": "標準課室",
-      "featuredInOverview": false,
-      "color": "#f4b97c",
-      "bounds": { "x": -3.0, "z": 3.6, "w": 17.6, "d": 4.4 },
-      "description": "一年級（203 室 1A、204 室 1B）及二年級（205 室 2A、206 室 2B）的溫馨課室群，採光充足並配備電子互動教學設施，助初小同學愉快投入校園生活。",
-      "highlights": ["1A・1B・2A・2B 課室", "互動電子白板", "自然採光學習環境"],
-      "photos": [
-        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" },
-        { "url": "assets/photos/corridor-2f.webp", "caption": "二樓繽紛彩虹走廊" }
-      ],
-      "game": {
-        "title": "小二四季探索小遊戲",
-        "subject": "常識／科學科",
-        "description": "跟著四季更迭探索大自然奧秘，認識春、夏、秋、冬的氣候與生活智慧！",
-        "gameUrl": "https://cwsjlyl.github.io/P2-four-seasons-game/",
-        "openMode": "embed"
-      }
     },
     {
       "id": "2f-207-4a",
@@ -371,10 +485,11 @@
       "category": "classroom",
       "categoryLabel": "標準課室",
       "featuredInOverview": false,
-      "color": "#7cb8e8",
-      "bounds": { "x": 17.25, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "位於東翼二樓的 4A 班課室，空間寬敞明亮，推窗可見翠綠樹影，讓四年級同學在舒適環境中主動探究科學與人文知識。",
-      "highlights": ["4A 班課室", "科學探究互動課堂", "東翼開揚景觀"],
+      "color": "#5aa6e0",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
+      "description": "位於東翼新翼二樓的 4A 班課室，空間開揚寬敞、推窗見綠，讓四年級同學在舒適環境中主動探究地球科學與人文知識。",
+      "highlights": ["4A 班專屬課室", "科學探究互動課堂", "東翼開揚景觀"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "明亮整潔的標準課室" }
       ],
@@ -387,6 +502,42 @@
       }
     },
     {
+      "id": "3f-306-music",
+      "floorId": "3F",
+      "code": "306 室",
+      "name": "306 音樂室",
+      "category": "arts",
+      "categoryLabel": "音樂表演",
+      "featuredInOverview": false,
+      "color": "#9b7ede",
+      "floorColor": "#5b7999",
+      "bounds": { "x": -12.34, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "洋溢歡樂旋律的音樂課室！彩虹樂符壁畫牆下整齊排開黃、紅、藍、綠四色彩虹座椅，並配備爵士鼓組、鋼琴及多元敲擊樂器，讓同學盡情律動與合奏。",
+      "highlights": ["黃紅藍綠四色合唱座位", "爵士鼓組與多元樂器", "巨型彩虹音符主題壁畫"],
+      "photos": [
+        { "url": "assets/photos/3f-306-music.webp", "caption": "色彩活潑的 306 音樂室實景" }
+      ],
+      "game": null
+    },
+    {
+      "id": "3f-303-staffroom",
+      "floorId": "3F",
+      "code": "303–305 室",
+      "name": "303–305 教員室",
+      "category": "admin",
+      "categoryLabel": "教師團隊",
+      "featuredInOverview": false,
+      "color": "#7aa0be",
+      "floorColor": "#c9d4de",
+      "bounds": { "x": -1.7, "z": 3.9, "w": 15.8, "d": 4.4 },
+      "description": "橫跨三間標準課室（303 至 305 室）的大型教員室！匯聚各科教學團隊共同備課、教研交流與關顧學生，設計富創意的校本課程。",
+      "highlights": ["跨三開間寬敞教員室", "跨科教研與備課基地", "學生課後輔導與關顧"],
+      "photos": [
+        { "url": "assets/photos/corridor-3f.webp", "caption": "三樓天藍色主題走廊" }
+      ],
+      "game": null
+    },
+    {
       "id": "3f-301-library",
       "floorId": "3F",
       "code": "301–302 室",
@@ -395,9 +546,10 @@
       "categoryLabel": "閱讀天地",
       "featuredInOverview": true,
       "color": "#4ca3dd",
-      "bounds": { "x": 10.5, "z": -3.8, "w": 8.8, "d": 4.4 },
-      "description": "佔地兩間標準課室的陽光圖書館！以「閱堅毅・讀未來」為主題，設有可愛雲朵造型閱讀桌、森林主題書架與電腦檢索區，窗外綠樹成蔭，培養終身閱讀興趣。",
-      "highlights": ["雲朵造型彩色閱讀桌", "豐富中英文藏書", "綠意窗景閱讀區"],
+      "floorColor": "#7d8fa8",
+      "bounds": { "x": 9.85, "z": -4.85, "w": 9.4, "d": 6.2 },
+      "description": "打通兩間特大課室的陽光圖書館！以「閱堅毅・讀未來」為主題，配備黃、粉紅、翠綠與米色花朵造型閱讀桌、森林小樹造型矮書架及紫色電腦檢索櫃，窗外翠綠山景相伴。",
+      "highlights": ["彩色花朵造型閱讀桌", "小樹主題開放式書架", "雙開間綠意窗景閱讀區"],
       "photos": [
         { "url": "assets/photos/3f-301-library.webp", "caption": "色彩溫馨的 301–302 校園圖書館" },
         { "url": "assets/photos/corridor-3f.webp", "caption": "三樓圖書館外走廊與還書箱" }
@@ -418,10 +570,11 @@
       "category": "special",
       "categoryLabel": "中華文化室",
       "featuredInOverview": true,
-      "color": "#d96b43",
-      "bounds": { "x": 17.25, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "古色古香的中華文化專屬體驗室！配備仿古實木書法桌、毛筆架、水墨山水窗簾與中式宮燈，讓同學揮毫習字、品茶誦詩，深度感受中華文化底蘊。",
-      "highlights": ["傳統實木書法桌與筆架", "水墨山水古風佈置", "書法及中華文化課"],
+      "color": "#c9653d",
+      "floorColor": "#d7bc95",
+      "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
+      "description": "古色古香的中華文化專屬體驗室！暖色木地板上整齊擺放深胡桃木書法桌與直立毛筆架，主牆設有圓形月洞門水墨壁畫、中式瓦簷與垂吊宮燈，讓同學揮毫習字、涵養中華文化底蘊。",
+      "highlights": ["深胡桃木書法桌與筆架", "月洞門水墨壁畫與古瓦簷", "中式宮燈與書法文化課"],
       "photos": [
         { "url": "assets/photos/3f-307-chinese-culture.webp", "caption": "同學於 307 華彩軒專注練習書法" }
       ],
@@ -434,36 +587,20 @@
       }
     },
     {
-      "id": "3f-306-music",
-      "floorId": "3F",
-      "code": "306 室",
-      "name": "306 音樂室",
-      "category": "arts",
-      "categoryLabel": "音樂表演",
+      "id": "4f-406-multipurpose",
+      "floorId": "4F",
+      "code": "406 室",
+      "name": "406 多用途活動室",
+      "category": "campus",
+      "categoryLabel": "舞蹈及活動",
       "featuredInOverview": false,
-      "color": "#9b7ede",
-      "bounds": { "x": -9.75, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "充滿旋律與律動的音樂課室，配備鋼琴、多元敲擊樂器與影音設備，讓同學透過歌唱、合奏與節奏創作發掘音樂潛能。",
-      "highlights": ["鋼琴與多元敲擊樂器", "合唱及律動空間", "音樂欣賞影音設備"],
+      "color": "#4eaad4",
+      "floorColor": "#4f6d9a",
+      "bounds": { "x": -12.34, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "專業明亮的多用途舞蹈與體藝活動室！一整面落地大鏡牆配以雙層不鏽鋼把桿（Dance Barre）、防滑藍色地板及粉藍白入牆展示儲物櫃，適合舞蹈、戲劇及律動排練。",
+      "highlights": ["落地鏡牆與雙層舞蹈把桿", "藍色防滑活動地板", "粉藍入牆儲物與展示櫃"],
       "photos": [
-        { "url": "assets/photos/3f-306-music.webp", "caption": "306 音樂室實景" }
-      ],
-      "game": null
-    },
-    {
-      "id": "3f-303-staffroom",
-      "floorId": "3F",
-      "code": "303–305 室",
-      "name": "303–305 教員室",
-      "category": "admin",
-      "categoryLabel": "教師團隊",
-      "featuredInOverview": false,
-      "color": "#82a6c2",
-      "bounds": { "x": -0.75, "z": 3.6, "w": 13.2, "d": 4.4 },
-      "description": "彩雲聖若瑟小學教學團隊共同備課、教研交流與關顧學生的基地，匯聚跨學科專業力量，設計富創意的校本課程。",
-      "highlights": ["教師專業協作備課", "跨科教研交流", "學生課後關顧"],
-      "photos": [
-        { "url": "assets/photos/corridor-3f.webp", "caption": "三樓天藍色主題走廊" }
+        { "url": "assets/photos/4f-406-multipurpose.webp", "caption": "配備鏡牆與把桿的 406 多用途活動室" }
       ],
       "game": null
     },
@@ -476,9 +613,10 @@
       "categoryLabel": "創科旗艦室",
       "featuredInOverview": true,
       "color": "#2cb5a0",
-      "bounds": { "x": -3.0, "z": 3.6, "w": 8.8, "d": 4.4 },
-      "description": "佔地雙課室的創科旗艦基地！配備多台 3D 打印機、編程電腦工作站、機械人模組、無人機穿越飛環與協作實驗桌，培育未來小小發明家與運算思維。",
-      "highlights": ["多部 3D 打印機與工作站", "無人機飛環與機械人教具", "跨學科創客實作空間"],
+      "floorColor": "#636b75",
+      "bounds": { "x": -4.36, "z": 3.9, "w": 10.5, "d": 4.4 },
+      "description": "佔地兩間完整課室的創科旗艦基地！深灰方塊地毯上擺放白面藍邊實驗工作枱與鮮綠椅，靠窗整排 3D 打印機與電腦站，右側設有粉藍創客展櫃、後方為機械人層架與天花無人機飛環。",
+      "highlights": ["雙開間創科旗艦實驗室", "整排 3D 打印機與電腦站", "無人機飛環與機械人教具"],
       "photos": [
         { "url": "assets/photos/4f-404-steam-room.webp", "caption": "設備先進的 404–405 STEAM ROOM" },
         { "url": "assets/photos/corridor-4f.webp", "caption": "四樓翠綠主題走廊" }
@@ -492,19 +630,20 @@
       }
     },
     {
-      "id": "4f-401-orchestra",
+      "id": "4f-403-art-gallery",
       "floorId": "4F",
-      "code": "401 室",
-      "name": "401 中西樂室",
+      "code": "403 室",
+      "name": "403 多用途活動室（視藝展覽）",
       "category": "arts",
-      "categoryLabel": "音樂團隊",
+      "categoryLabel": "藝術展廳",
       "featuredInOverview": false,
-      "color": "#8e7ae0",
-      "bounds": { "x": 12.75, "z": -3.8, "w": 4.2, "d": 4.4 },
-      "description": "專為學校中樂團與西樂團排練而設的專用樂室，配備隔音處理、多款中西樂器及譜架，讓小小樂手在合奏中培養默契與藝術修養。",
-      "highlights": ["中樂及西樂團排練基地", "完善樂器存放與譜架", "音樂團隊協作培育"],
+      "color": "#ec869e",
+      "floorColor": "#8f98a6",
+      "bounds": { "x": 3.62, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "充滿童趣巧思的校園藝廊與展廳！中央鋪設翠綠草皮展台展出微縮立體模型屋，旁邊設有大紅桌布點心手作展台與半透明海洋魚群吊飾紗網，呈現同學豐富多彩的藝術成果。",
+      "highlights": ["草皮微縮模型屋展台", "紅布手作點心與立體展區", "海洋主題吊飾藝術裝置"],
       "photos": [
-        { "url": "assets/photos/4f-401-orchestra.webp", "caption": "401 中西樂室實景" }
+        { "url": "assets/photos/4f-403-art-gallery.webp", "caption": "403 視藝展覽與多用途活動室實景" }
       ],
       "game": null
     },
@@ -516,46 +655,31 @@
       "category": "support",
       "categoryLabel": "正向教育",
       "featuredInOverview": false,
-      "color": "#6bc48e",
-      "bounds": { "x": 8.25, "z": -3.8, "w": 4.2, "d": 4.4 },
-      "description": "推動正向心理與品格強項的暖心空間，舉行靜觀練習、抗逆力工作坊與小組成長活動，幫助同學建立樂觀自信與幸福感。",
-      "highlights": ["正向教育體驗", "品格強項培育", "舒壓與小組互動"],
+      "color": "#f0c243",
+      "floorColor": "#7f96aa",
+      "bounds": { "x": 7.45, "z": -4.85, "w": 4.6, "d": 6.2 },
+      "description": "散發陽光正能量的暖心空間！地面鋪有大片黃藍格仔軟墊區，放置矮木和式小桌與黃色笑臉咕𠱸，另一側設有深藍分組課桌與「二十四性格強項」牆面，陪伴同學培養樂觀與抗逆力。",
+      "highlights": ["黃藍格仔軟墊與笑臉咕𠱸", "二十四性格強項互動牆", "深藍小組工作坊桌椅"],
       "photos": [
-        { "url": "assets/photos/4f-402-positive-ed.webp", "caption": "溫馨明亮的 402 正向室" }
+        { "url": "assets/photos/4f-402-positive-ed.webp", "caption": "溫馨明亮的 402 正向室實景" }
       ],
       "game": null
     },
     {
-      "id": "4f-403-art-gallery",
+      "id": "4f-401-orchestra",
       "floorId": "4F",
-      "code": "403 室",
-      "name": "403 多用途活動室（視藝展覽）",
+      "code": "401 室",
+      "name": "401 中西樂室",
       "category": "arts",
-      "categoryLabel": "藝術展廳",
+      "categoryLabel": "音樂團隊",
       "featuredInOverview": false,
-      "color": "#ec869e",
-      "bounds": { "x": 3.75, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "校園專屬藝廊與多用途展演廳，長期展出同學的繪畫、立體雕塑與主題藝術作品，讓校園處處洋溢美感與成就感。",
-      "highlights": ["學生視藝作品展廳", "彈性多用途活動場地", "校園美感教育"],
+      "color": "#7c67c9",
+      "floorColor": "#7f9db3",
+      "bounds": { "x": 12.25, "z": -4.85, "w": 4.6, "d": 6.2 },
+      "description": "專為學校中樂團與西樂團排練而設的專用樂室！整齊排列紫色排練椅，配備數碼鋼琴、多架古箏、堂鼓、專業譜架及「國粹京劇文化」主題展板，涵養高雅音樂造詣。",
+      "highlights": ["紫色樂團合奏排練席", "古箏、堂鼓與數碼鋼琴", "國粹京劇文化主題展板"],
       "photos": [
-        { "url": "assets/photos/4f-403-art-gallery.webp", "caption": "403 視藝展覽與多用途活動室" }
-      ],
-      "game": null
-    },
-    {
-      "id": "4f-406-multipurpose",
-      "floorId": "4F",
-      "code": "406 室",
-      "name": "406 多用途活動室",
-      "category": "campus",
-      "categoryLabel": "活動空間",
-      "featuredInOverview": false,
-      "color": "#5db39e",
-      "bounds": { "x": -9.75, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "靈活寬敞的多用途活動空間，適合舞蹈、戲劇排練、體適能訓練及各類聯課學會活動。",
-      "highlights": ["彈性活動場地", "聯課學會與團隊排練"],
-      "photos": [
-        { "url": "assets/photos/4f-406-multipurpose.webp", "caption": "406 多用途活動室實景" }
+        { "url": "assets/photos/4f-401-orchestra.webp", "caption": "401 中西樂室實景" }
       ],
       "game": null
     },
@@ -568,26 +692,66 @@
       "categoryLabel": "教學資源",
       "featuredInOverview": false,
       "color": "#6aa8d6",
-      "bounds": { "x": 17.25, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "整齊收納各科教具、實驗器材、電子學習平板設備及多元教學資源，全力支援教師打造生動有趣的互動課堂。",
-      "highlights": ["各學科多元教具庫", "電子學習設備支援", "實驗及探究資源"],
+      "floorColor": "#799db5",
+      "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
+      "description": "整齊收納各科教具與電子教學設備的資源中心！靠窗設有寶藍開放式教具架，室內配備 L 型教師電腦工作站、互動電子屏與弧形紫色討論座椅。",
+      "highlights": ["寶藍開放式各科教具架", "L 型電腦與互動教學屏", "小組教研與資源支援"],
       "photos": [
         { "url": "assets/photos/4f-407-teaching-resource.webp", "caption": "407 教學資源室實景" }
       ],
       "game": null
     },
     {
-      "id": "5f-math-zone",
+      "id": "5f-506-3c",
       "floorId": "5F",
-      "code": "503–506 室",
-      "name": "五樓課室區（3A・3B・3C・5B）",
+      "code": "506 室",
+      "name": "506 課室（3C）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
+      "featuredInOverview": false,
+      "color": "#69be9e",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": -12.34, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "三年級 3C 班課室，明亮開揚的學習環境配以草綠色協作課桌椅與電子教學大屏，陪伴同學穩步提升語文與數理能力。",
+      "highlights": ["3C 班專屬課室", "高層自然採光", "電子互動課堂"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "寬敞明亮的標準課室" },
+        { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊實景" }
+      ],
+      "game": null
+    },
+    {
+      "id": "5f-505-3b",
+      "floorId": "5F",
+      "code": "505 室",
+      "name": "505 課室（3B）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
+      "featuredInOverview": false,
+      "color": "#5cb6a0",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": -7.02, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "三年級 3B 班課室，設備完善且空間通風寬敞，鼓勵同學透過分組討論與電子學習投入課堂。",
+      "highlights": ["3B 班專屬課室", "小組協作桌椅", "五樓明亮走廊"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" },
+        { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊實景" }
+      ],
+      "game": null
+    },
+    {
+      "id": "5f-504-3a",
+      "floorId": "5F",
+      "code": "504 室",
+      "name": "504 課室（3A）",
       "category": "classroom",
       "categoryLabel": "數學及課室",
       "featuredInOverview": true,
       "color": "#f0a04b",
-      "bounds": { "x": -3.0, "z": 3.6, "w": 17.6, "d": 4.4 },
-      "description": "三年級（504 室 3A、505 室 3B、506 室 3C）與 503 室 5B 課室區。融入趣味電子數學遊戲與課堂即時競賽，讓乘數與數理思維變得刺激好玩！",
-      "highlights": ["3A・3B・3C・5B 課室", "電子互動數學課堂", "高層開揚採光"],
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": -1.7, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "三年級 3A 班課室！融入趣味電子數學遊戲與課堂即時競賽，讓乘數與數理思維變得刺激好玩！",
+      "highlights": ["3A 班專屬課室", "電子互動數學競賽", "草綠小組課桌椅"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "寬敞明亮的標準課室" },
         { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊實景" }
@@ -601,20 +765,59 @@
       }
     },
     {
-      "id": "5f-501-502",
+      "id": "5f-503-5b",
       "floorId": "5F",
-      "code": "501–502 室",
-      "name": "501–502 課室（4B・4C）",
+      "code": "503 室",
+      "name": "503 課室（5B）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
+      "featuredInOverview": false,
+      "color": "#58a8a8",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 3.62, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "五年級 5B 班課室，開揚明亮的高層教學空間，為高小同學提供專注思考與探究學習的課室環境。",
+      "highlights": ["5B 班專屬課室", "互動電子白板", "高層通風採光"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" },
+        { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊實景" }
+      ],
+      "game": null
+    },
+    {
+      "id": "5f-502-4c",
+      "floorId": "5F",
+      "code": "502 室",
+      "name": "502 課室（4C）",
       "category": "classroom",
       "categoryLabel": "標準課室",
       "featuredInOverview": false,
       "color": "#7ec4b5",
-      "bounds": { "x": 10.5, "z": -3.8, "w": 8.8, "d": 4.4 },
-      "description": "四年級 4B（501 室）與 4C（502 室）班級課室，毗鄰翠綠山景，為同學提供寧靜專注的學習環境。",
-      "highlights": ["4B・4C 班課室", "綠蔭山景採光"],
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 7.45, "z": -4.85, "w": 4.6, "d": 6.2 },
+      "description": "四年級 4C 班課室，背靠翠綠山景，環境寧靜清幽，讓同學投入多元探究與閱讀學習。",
+      "highlights": ["4C 班專屬課室", "綠蔭山景窗外景致"],
       "photos": [
-        { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊" },
-        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室環境" }
+        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室環境" },
+        { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊" }
+      ],
+      "game": null
+    },
+    {
+      "id": "5f-501-4b",
+      "floorId": "5F",
+      "code": "501 室",
+      "name": "501 課室（4B）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
+      "featuredInOverview": false,
+      "color": "#6cb8ad",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 12.25, "z": -4.85, "w": 4.6, "d": 6.2 },
+      "description": "四年級 4B 班課室，毗鄰翠綠山林與五樓走廊，空間寬敞整潔，鼓勵同學合作研習。",
+      "highlights": ["4B 班專屬課室", "清幽山景採光"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室環境" },
+        { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊" }
       ],
       "game": null
     },
@@ -626,12 +829,112 @@
       "category": "classroom",
       "categoryLabel": "標準課室",
       "featuredInOverview": false,
-      "color": "#6cb7a8",
-      "bounds": { "x": 17.25, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "位於五樓東翼的 5A 班課室，光線充足、視野開揚，陪伴高小同學迎接充實的學習旅程。",
-      "highlights": ["5A 班課室", "東翼高層開揚景觀"],
+      "color": "#58a89d",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
+      "description": "位於五樓東翼新翼的 5A 班課室，光線充足、視野開揚，陪伴高小同學迎接充實的學習旅程。",
+      "highlights": ["5A 班專屬課室", "東翼高層開揚景觀"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" }
+      ],
+      "game": null
+    },
+    {
+      "id": "6f-606-boardgame",
+      "floorId": "6F",
+      "code": "606 室",
+      "name": "606 多用途活動室（桌遊）",
+      "category": "special",
+      "categoryLabel": "桌遊及思維",
+      "featuredInOverview": false,
+      "color": "#8c84e8",
+      "floorColor": "#677ca8",
+      "bounds": { "x": -12.34, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "六樓西翼的益智桌遊及小組活動空間，與 601 室互相呼應，配備多組桌遊圓桌與豐富策略桌上遊戲，讓同學在遊戲中培養溝通與邏輯思維。",
+      "highlights": ["策略與合作桌遊基地", "同儕社交與邏輯思維"],
+      "photos": [
+        { "url": "assets/photos/corridor-6f.webp", "caption": "六樓開揚走廊實景" }
+      ],
+      "game": null
+    },
+    {
+      "id": "6f-605-5c",
+      "floorId": "6F",
+      "code": "605 室",
+      "name": "605 課室（5C）",
+      "category": "classroom",
+      "categoryLabel": "高小課室",
+      "featuredInOverview": false,
+      "color": "#749de6",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": -7.02, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "五年級 5C 班課室，坐擁頂層開揚景致與充足日光，支持高小同學自主探究與團隊協作。",
+      "highlights": ["5C 班專屬課室", "頂層開揚景觀"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "高小標準課室" },
+        { "url": "assets/photos/corridor-6f.webp", "caption": "六樓開揚走廊" }
+      ],
+      "game": null
+    },
+    {
+      "id": "6f-604-6c",
+      "floorId": "6F",
+      "code": "604 室",
+      "name": "604 課室（6C）",
+      "category": "classroom",
+      "categoryLabel": "高小課室",
+      "featuredInOverview": false,
+      "color": "#5f8ee0",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": -1.7, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "六年級 6C 畢業班課室，見證同學由青澀邁向成熟、自信升中的衝刺階段，內設互動雙人數學速算挑戰！",
+      "highlights": ["6C 畢業班課室", "雙人數學速算競技", "升中裝備與自學空間"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "高小標準課室" },
+        { "url": "assets/photos/corridor-6f.webp", "caption": "六樓開揚走廊" }
+      ],
+      "game": {
+        "title": "雙人數學速算對戰",
+        "subject": "數學科",
+        "description": "與家長或同學在同一部 iPad／電腦上即時 PK，比拼心算速度與準確度！",
+        "gameUrl": "https://cwsjlyl.github.io/mathpractice2player/",
+        "openMode": "embed"
+      }
+    },
+    {
+      "id": "6f-603-6b",
+      "floorId": "6F",
+      "code": "603 室",
+      "name": "603 課室（6B）",
+      "category": "classroom",
+      "categoryLabel": "高小課室",
+      "featuredInOverview": false,
+      "color": "#6a96e3",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 3.62, "z": 3.9, "w": 5.15, "d": 4.4 },
+      "description": "六年級 6B 畢業班課室，配備現代化電子教學設備與明亮寬敞座位，承載高小珍貴學習時光。",
+      "highlights": ["6B 畢業班課室", "頂層明亮學習空間"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "高小標準課室" },
+        { "url": "assets/photos/corridor-6f.webp", "caption": "六樓開揚走廊" }
+      ],
+      "game": null
+    },
+    {
+      "id": "6f-602-5d",
+      "floorId": "6F",
+      "code": "602 室",
+      "name": "602 課室（5D）",
+      "category": "classroom",
+      "categoryLabel": "標準課室",
+      "featuredInOverview": false,
+      "color": "#82a8e8",
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 7.45, "z": -4.85, "w": 4.6, "d": 6.2 },
+      "description": "位於六樓中央後翼的 5D 班課室，環境清幽、遠眺綠山，讓同學在頂層開闊視野下專注學習與成長。",
+      "highlights": ["5D 班專屬課室", "頂層寧靜山景空間"],
+      "photos": [
+        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室環境" }
       ],
       "game": null
     },
@@ -644,7 +947,8 @@
       "categoryLabel": "桌遊及思維",
       "featuredInOverview": true,
       "color": "#698ae6",
-      "bounds": { "x": 12.75, "z": -3.8, "w": 4.2, "d": 4.4 },
+      "floorColor": "#677ca8",
+      "bounds": { "x": 12.25, "z": -4.85, "w": 4.6, "d": 6.2 },
       "description": "大受學生歡迎的益智桌遊互動天地！透過各類策略、合作與邏輯桌上遊戲，鍛鍊同學的溝通技巧、解難能力與團隊精神。",
       "highlights": ["策略與合作桌遊", "邏輯思維訓練", "小息及課後熱門基地"],
       "photos": [
@@ -659,64 +963,6 @@
       }
     },
     {
-      "id": "6f-602-5d",
-      "floorId": "6F",
-      "code": "602 室",
-      "name": "602 課室（5D）",
-      "category": "classroom",
-      "categoryLabel": "標準課室",
-      "featuredInOverview": false,
-      "color": "#82a8e8",
-      "bounds": { "x": 8.25, "z": -3.8, "w": 4.2, "d": 4.4 },
-      "description": "位於六樓中央翼的 5D 班課室，環境清幽，讓同學在頂層開闊視野下專注學習與成長。",
-      "highlights": ["5D 班課室", "頂層寧靜學習空間"],
-      "photos": [
-        { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室環境" }
-      ],
-      "game": null
-    },
-    {
-      "id": "6f-603-605",
-      "floorId": "6F",
-      "code": "603–605 室",
-      "name": "六樓高小課室區（5C・6B・6C）",
-      "category": "classroom",
-      "categoryLabel": "高小課室",
-      "featuredInOverview": false,
-      "color": "#749de6",
-      "bounds": { "x": -0.75, "z": 3.6, "w": 13.2, "d": 4.4 },
-      "description": "高小畢業班及五年級課室（603 室 6B、604 室 6C、605 室 5C），見證同學由青澀邁向成熟、自信升中的最後衝刺階段。",
-      "highlights": ["5C・6B・6C 課室", "雙人數學競技練習", "升中裝備與自學空間"],
-      "photos": [
-        { "url": "assets/photos/classroom-standard.webp", "caption": "高小標準課室" },
-        { "url": "assets/photos/corridor-6f.webp", "caption": "六樓開揚走廊" }
-      ],
-      "game": {
-        "title": "雙人數學速算對戰",
-        "subject": "數學科",
-        "description": "與家長或同學在同一部 iPad／電腦上即時 PK，比拼心算速度與準確度！",
-        "gameUrl": "https://cwsjlyl.github.io/mathpractice2player/",
-        "openMode": "embed"
-      }
-    },
-    {
-      "id": "6f-606-boardgame",
-      "floorId": "6F",
-      "code": "606 室",
-      "name": "606 多用途活動室（桌遊）",
-      "category": "special",
-      "categoryLabel": "桌遊及活動",
-      "featuredInOverview": false,
-      "color": "#8c84e8",
-      "bounds": { "x": -9.75, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "六樓西翼的桌遊及小組活動空間，與 601 室互相呼應，讓不同年級的同學都能享受從遊戲中學習的樂趣。",
-      "highlights": ["益智桌遊體驗", "同儕社交與協作"],
-      "photos": [
-        { "url": "assets/photos/corridor-6f.webp", "caption": "六樓走廊實景" }
-      ],
-      "game": null
-    },
-    {
       "id": "6f-607-6a",
       "floorId": "6F",
       "code": "607 室",
@@ -725,9 +971,10 @@
       "categoryLabel": "高小課室",
       "featuredInOverview": false,
       "color": "#6492de",
-      "bounds": { "x": 17.25, "z": 3.6, "w": 4.2, "d": 4.4 },
-      "description": "位於六樓東翼的 6A 班畢業生課室，居高臨下俯瞰彩雲社區與綠山景致，承載六年小學生涯的美好回憶。",
-      "highlights": ["6A 畢業班課室", "頂層開揚景致"],
+      "floorColor": "#5c7ca8",
+      "bounds": { "x": 16.45, "z": 4.4, "w": 4.2, "d": 5.6 },
+      "description": "位於六樓東翼新翼的 6A 班畢業生課室，居高臨下俯瞰彩雲社區與綠山景致，承載六年小學生涯的美好回憶。",
+      "highlights": ["6A 畢業班課室", "東翼頂層開揚景致"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" }
       ],
