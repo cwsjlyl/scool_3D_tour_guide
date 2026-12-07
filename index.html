@@ -25,6 +25,8 @@
   <meta name="twitter:image" content="https://cwsjlyl.github.io/scool_3D_tour_guide/assets/photos/og-cover.jpg" />
 
   <link rel="icon" type="image/png" href="assets/photos/cwsj-logo.png" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
 
   <!-- 預連線與模組預載（極速首屏啟動，無 Tailwind／GSAP 阻塞腳本） -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
@@ -108,6 +110,13 @@
       <button id="btn-toggle-walk" type="button" class="glass-btn walk-toggle-btn" title="化身男學生漫遊校園" aria-pressed="false">
         <img src="assets/photos/student-avatar.webp" alt="" class="walk-avatar-icon" />
         <span id="walk-btn-label" class="walk-btn-label">學生漫遊</span>
+      </button>
+
+      <!-- 校園尋寶集章護照按鈕 -->
+      <button id="btn-open-stamps" type="button" class="glass-btn stamp-header-btn" title="校園尋寶集章護照" aria-label="開啟校園尋寶集章護照">
+        <span class="stamp-header-icon" aria-hidden="true">🏅</span>
+        <span class="btn-label-md">集章</span>
+        <span id="stamp-count-pill" class="stamp-count-pill">0/8</span>
       </button>
 
       <!-- 用室快速清單與搜尋 -->
@@ -432,6 +441,50 @@
         </div>
       </div>
       <button id="btn-start-tour" type="button" class="onboarding-cta">開始探索虛擬校園</button>
+    </div>
+  </div>
+
+  <!-- 10B. 校園尋寶集章護照彈窗（Stamp Rally） -->
+  <div id="stamp-modal" class="stamp-modal hidden" role="dialog" aria-modal="true" aria-labelledby="stamp-modal-title">
+    <div class="glass-panel-strong stamp-card">
+      <div class="stamp-card-head">
+        <div>
+          <span class="stamp-eyebrow">🎯 彩雲聖若瑟校園尋寶</span>
+          <h2 id="stamp-modal-title" class="stamp-title">校園尋寶集章護照</h2>
+          <p class="stamp-sub">走訪或化身男學生步入 8 個學科小遊戲用室，即可自動蓋上專屬紀念印章！</p>
+        </div>
+        <button id="btn-close-stamps" type="button" class="panel-icon-btn" aria-label="關閉集章護照">
+          <svg class="icon-md" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="stamp-progress-wrap">
+        <div class="stamp-progress-meta">
+          <span id="stamp-progress-label" class="stamp-progress-label">收集進度：0 / 8 個學科印章</span>
+          <span id="stamp-progress-pct" class="stamp-progress-pct">0%</span>
+        </div>
+        <div class="stamp-progress-track">
+          <div id="stamp-progress-bar" class="stamp-progress-bar"></div>
+        </div>
+      </div>
+
+      <!-- 集齊 8 個印章解鎖之榮譽證書橫幅 -->
+      <div id="stamp-complete-banner" class="stamp-complete-banner hidden">
+        <span class="stamp-trophy" aria-hidden="true">🏆</span>
+        <div>
+          <strong>恭喜成為「彩雲小小校園大使」！</strong>
+          <p>你已集齊全校 8 個學科探索印章，歡迎繼續挑戰各科互動小遊戲！</p>
+        </div>
+      </div>
+
+      <div id="stamp-grid" class="stamp-grid custom-scrollbar"></div>
+
+      <div class="stamp-card-foot">
+        <button id="btn-reset-stamps" type="button" class="stamp-reset-btn">重設集章紀錄</button>
+        <button id="btn-close-stamps-cta" type="button" class="stamp-done-btn">繼續探索校園</button>
+      </div>
     </div>
   </div>
 

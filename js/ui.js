@@ -12,6 +12,7 @@
  */
 
 const ONBOARDING_STORAGE_KEY = 'cwsj_3d_tour_onboarded_v2';
+const STAMP_STORAGE_KEY = 'cwsj_campus_stamps_v1';
 
 export class CampusUIController {
   constructor({
@@ -46,6 +47,10 @@ export class CampusUIController {
     this.studentNearbyRoom = null;
     this.studentStairInfo = null;
 
+    // 校園尋寶集章模式狀態（自動讀取 8 個學科小遊戲用室並持久化至 localStorage）
+    this.stampRooms = this.campusData.rooms.filter((r) => Boolean(r.game));
+    this.collectedStamps = this._loadStamps();
+
     // 柔和校園背景音樂狀態（首次互動自動柔和啟動，隨時一鍵靜音）
     this.bgmEnabled = false;
     this.bgmUserMuted = false;
@@ -57,6 +62,7 @@ export class CampusUIController {
 
     this._cacheElements();
     this._renderFloorButtons();
+    this._updateStampBadge();
     this._bindEvents();
     this._bindVirtualJoystick();
     this._armBgmAutoStart();
@@ -91,6 +97,18 @@ export class CampusUIController {
       walkRoomBanner: document.getElementById('walk-room-banner'),
       walkRoomName: document.getElementById('walk-room-name'),
       btnWalkInspectRoom: document.getElementById('btn-walk-inspect-room'),
+
+      btnOpenStamps: document.getElementById('btn-open-stamps'),
+      stampCountPill: document.getElementById('stamp-count-pill'),
+      stampModal: document.getElementById('stamp-modal'),
+      btnCloseStamps: document.getElementById('btn-close-stamps'),
+      btnCloseStampsCta: document.getElementById('btn-close-stamps-cta'),
+      btnResetStamps: document.getElementById('btn-reset-stamps'),
+      stampProgressLabel: document.getElementById('stamp-progress-label'),
+      stampProgressPct: document.getElementById('stamp-progress-pct'),
+      stampProgressBar: document.getElementById('stamp-progress-bar'),
+      stampCompleteBanner: document.getElementById('stamp-complete-banner'),
+      stampGrid: document.getElementById('stamp-grid'),
 
       btnOpenDirectory: document.getElementById('btn-open-directory'),
       btnResetCamera: document.getElementById('btn-reset-camera'),
@@ -847,6 +865,157 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
+     7B. 校園尋寶集章模式（Stamp Rally — 支援 localStorage 持久化與集滿獎勵）
+     ========================================================================== */
+  _loadStamps() {
+    try {
+      const raw = localStorage.getItem(STAMP_STORAGE_KEY);
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return new Set();
+      const validIds = new Set(this.stampRooms.map((r) => r.id));
+      return new Set(parsed.filter((id) => validIds.has(id)));
+    } catch {
+      return new Set();
+    }
+  }
+
+  _saveStamps() {
+    try {
+      localStorage.setItem(STAMP_STORAGE_KEY, JSON.stringify([...this.collectedStamps]));
+    } catch {
+      // Safari 無痕模式略過
+    }
+  }
+
+  collectStampForRoom(room) {
+    if (!room || !room.game) return false;
+    if (this.collectedStamps.has(room.id)) return false;
+
+    this.collectedStamps.add(room.id);
+    this._saveStamps();
+    this._updateStampBadge(true);
+    this._playStampChime(this.collectedStamps.size >= this.stampRooms.length);
+
+    const total = this.stampRooms.length;
+    const count = this.collectedStamps.size;
+    if (count >= total) {
+      this.showToast(`🏆 集齊全部 ${total}/${total} 個印章！解鎖「彩雲小小校園大使」榮譽！`, 3600);
+    } else {
+      this.showToast(`🏅 獲得「${room.name}」學科印章！（${count}/${total}）`, 2800);
+    }
+
+    if (this.el.stampModal && !this.el.stampModal.classList.contains('hidden')) {
+      this._renderStampGrid();
+    }
+    return true;
+  }
+
+  _updateStampBadge(animate = false) {
+    const total = this.stampRooms.length;
+    const count = this.collectedStamps.size;
+    if (this.el.stampCountPill) {
+      this.el.stampCountPill.textContent = `${count}/${total}`;
+    }
+    if (this.el.btnOpenStamps) {
+      this.el.btnOpenStamps.classList.toggle('complete', count >= total && total > 0);
+      if (animate) {
+        this.el.btnOpenStamps.classList.remove('pulse');
+        void this.el.btnOpenStamps.offsetWidth;
+        this.el.btnOpenStamps.classList.add('pulse');
+      }
+    }
+  }
+
+  openStampModal() {
+    this._renderStampGrid();
+    if (this.el.stampModal) {
+      this.el.stampModal.classList.remove('hidden');
+    }
+  }
+
+  closeStampModal() {
+    if (this.el.stampModal) {
+      this.el.stampModal.classList.add('hidden');
+    }
+  }
+
+  resetStamps() {
+    this.collectedStamps.clear();
+    this._saveStamps();
+    this._updateStampBadge(false);
+    this._renderStampGrid();
+    this.showToast('已重設校園集章紀錄，歡迎重新尋寶！');
+  }
+
+  _renderStampGrid() {
+    if (!this.el.stampGrid) return;
+    const total = this.stampRooms.length;
+    const count = this.collectedStamps.size;
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+
+    if (this.el.stampProgressLabel) {
+      this.el.stampProgressLabel.textContent = `收集進度：${count} / ${total} 個學科印章`;
+    }
+    if (this.el.stampProgressPct) {
+      this.el.stampProgressPct.textContent = `${pct}%`;
+    }
+    if (this.el.stampProgressBar) {
+      this.el.stampProgressBar.style.width = `${pct}%`;
+    }
+    if (this.el.stampCompleteBanner) {
+      this.el.stampCompleteBanner.classList.toggle('hidden', count < total || total === 0);
+    }
+
+    this.el.stampGrid.innerHTML = '';
+    this.stampRooms.forEach((room) => {
+      const collected = this.collectedStamps.has(room.id);
+      const floor = this.campusData.floors.find((f) => f.id === room.floorId);
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = `stamp-item${collected ? ' collected' : ''}`;
+      item.innerHTML = `
+        <span class="stamp-seal" aria-hidden="true">${collected ? '✓' : '★'}</span>
+        <div class="stamp-item-body">
+          <div class="stamp-item-top">
+            <span class="stamp-item-floor" style="background:${floor?.accentColor || '#2e8b6f'}">${floor?.label || room.floorId}</span>
+            <span class="stamp-item-status">${collected ? '已集章' : '未探索・點擊前往'}</span>
+          </div>
+          <p class="stamp-item-name">${this._escapeHtml(room.name)}</p>
+          <p class="stamp-item-game">🎮 ${this._escapeHtml(room.game?.title || '')}</p>
+        </div>
+      `;
+      item.addEventListener('click', () => {
+        this.closeStampModal();
+        this.onSelectRoom(room.id);
+      });
+      this.el.stampGrid.appendChild(item);
+    });
+  }
+
+  _playStampChime(isGrandComplete = false) {
+    if (!this.bgmEnabled || !this.audioCtx) return;
+    const ctx = this.audioCtx;
+    const notes = isGrandComplete
+      ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+      : [587.33, 783.99, 1046.5];
+    const now = ctx.currentTime + 0.02;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+      gain.gain.linearRampToValueAtTime(0.08, now + i * 0.09 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.55);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.6);
+    });
+  }
+
+  /* ==========================================================================
      8. 事件繫結
      ========================================================================== */
   _bindEvents() {
@@ -865,6 +1034,24 @@ export class CampusUIController {
     }
     if (this.el.btnStairDown) {
       this.el.btnStairDown.addEventListener('click', () => this.onClimbStairs(-1));
+    }
+
+    if (this.el.btnOpenStamps) {
+      this.el.btnOpenStamps.addEventListener('click', () => this.openStampModal());
+    }
+    if (this.el.btnCloseStamps) {
+      this.el.btnCloseStamps.addEventListener('click', () => this.closeStampModal());
+    }
+    if (this.el.btnCloseStampsCta) {
+      this.el.btnCloseStampsCta.addEventListener('click', () => this.closeStampModal());
+    }
+    if (this.el.btnResetStamps) {
+      this.el.btnResetStamps.addEventListener('click', () => this.resetStamps());
+    }
+    if (this.el.stampModal) {
+      this.el.stampModal.addEventListener('click', (e) => {
+        if (e.target === this.el.stampModal) this.closeStampModal();
+      });
     }
 
     this.el.btnOpenDirectory.addEventListener('click', () => this.openDirectory());
@@ -920,7 +1107,10 @@ export class CampusUIController {
       if (e.target === this.el.lightboxModal) this.closeLightbox();
     });
 
-    this.el.btnLaunchGame.addEventListener('click', () => this.launchRoomGame(this.currentRoom));
+    this.el.btnLaunchGame.addEventListener('click', () => {
+      this.collectStampForRoom(this.currentRoom);
+      this.launchRoomGame(this.currentRoom);
+    });
     this.el.btnCloseGame.addEventListener('click', () => this.closeGameModal());
     this.el.gameIframe.addEventListener('load', () => {
       if (this.el.gameIframe.src && this.el.gameIframe.src !== 'about:blank') {
@@ -949,6 +1139,8 @@ export class CampusUIController {
         this.closeLightbox();
       } else if (!this.el.gameModal.classList.contains('hidden')) {
         this.closeGameModal();
+      } else if (this.el.stampModal && !this.el.stampModal.classList.contains('hidden')) {
+        this.closeStampModal();
       } else if (this.el.directoryDrawer.classList.contains('open')) {
         this.closeDirectory();
       } else if (this.el.roomPanel.classList.contains('open')) {

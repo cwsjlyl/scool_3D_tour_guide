@@ -53,7 +53,12 @@ async function bootstrap() {
       campusData,
       onRoomSelect: (roomId) => handleSelectRoom(roomId),
       onProgress: (pct, text) => ui.updateLoading(pct, text),
-      onStudentRoomChange: (room) => ui.setStudentNearbyRoom(room),
+      onStudentRoomChange: (room) => {
+        ui.setStudentNearbyRoom(room);
+        if (room?.game) {
+          ui.collectStampForRoom(room);
+        }
+      },
       onStudentStairChange: (stairInfo) => ui.setStudentStairZone(stairInfo),
       onStudentFloorChange: (floorId) => handleStudentFloorChanged(floorId),
       onToast: (msg) => ui.showToast(msg),
@@ -79,6 +84,7 @@ async function bootstrap() {
     // ------------------------------------------------------------------------
 
     bindLifecycleEvents();
+    registerServiceWorker();
   } catch (err) {
     console.error('[CWSJ 3D] 啟動失敗：', err);
     const loadingText = document.getElementById('loading-status-text');
@@ -157,6 +163,9 @@ function handleSelectRoom(roomId, { syncHash = true } = {}) {
 
   appState.ui.setActiveFloor(room.floorId);
   appState.ui.showRoomDetail(room);
+  if (room.game) {
+    appState.ui.collectStampForRoom(room);
+  }
 
   if (appState.sceneManager) {
     appState.sceneManager.focusRoom(room.id);
@@ -188,7 +197,7 @@ function handleResetView() {
 }
 
 /* ==========================================================================
-   效能生命週期控制（分頁隱藏／遊玩小遊戲時自動暫停 3D 渲染）
+   效能生命週期控制（分頁隱藏／遊玩小遊戲時自動暫停 3D 渲染）與 PWA 註冊
    ========================================================================== */
 function handleGameToggle(isOpen) {
   appState.isGameModalOpen = isOpen;
@@ -202,7 +211,12 @@ function syncRenderPauseState() {
 }
 
 function bindLifecycleEvents() {
-  document.addEventListener('visibilitychange', () => syncRenderPauseState());
+  document.addEventListener('visibilitychange', () => {
+    syncRenderPauseState();
+    if (!document.hidden && appState.sceneManager) {
+      appState.sceneManager.applyRealTimeLighting(new Date());
+    }
+  });
   window.addEventListener('hashchange', () => {
     if (appState.isUpdatingHash) return;
     applyHashState(parseHashState());
@@ -216,6 +230,18 @@ function bindLifecycleEvents() {
     } else if (e.code === 'KeyR' && !appState.isWalkMode) {
       handleResetView();
     }
+  });
+}
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+    return;
+  }
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // 忽略本機或受限環境下之 Service Worker 註冊錯誤
+    });
   });
 }
 

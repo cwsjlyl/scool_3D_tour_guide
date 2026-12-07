@@ -264,7 +264,7 @@ export class CampusSceneManager {
 
   _setupLightingAndSky() {
     const skyGeo = new THREE.SphereGeometry(185, 24, 16);
-    const skyMat = new THREE.ShaderMaterial({
+    this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
@@ -294,33 +294,214 @@ export class CampusSceneManager {
         }
       `,
     });
-    this.scene.add(new THREE.Mesh(skyGeo, skyMat));
+    this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
 
-    const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0xead9bc, 0.98);
-    hemiLight.position.set(0, 50, 0);
-    this.scene.add(hemiLight);
+    // 夜空微閃星穹（依實際時間僅在暮光與夜晚柔滑浮現）
+    const starCount = 160;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = ((i * 2.399963) % (Math.PI * 2));
+      const elev = 0.18 + ((i * 0.6180339) % 1) * 0.78;
+      const r = 168;
+      starPos[i * 3] = Math.cos(theta) * Math.cos(elev) * r;
+      starPos[i * 3 + 1] = Math.sin(elev) * r;
+      starPos[i * 3 + 2] = Math.sin(theta) * Math.cos(elev) * r;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xfff8dc,
+      size: 1.4,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    });
+    this.starField = new THREE.Points(starGeo, starMat);
+    this.starField.visible = false;
+    this.scene.add(this.starField);
 
-    const sunLight = new THREE.DirectionalLight(0xfff4de, 1.88);
-    sunLight.position.set(34, 48, 32);
-    sunLight.castShadow = true;
+    this.hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0xead9bc, 0.98);
+    this.hemiLight.position.set(0, 50, 0);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xfff4de, 1.88);
+    this.sunLight.position.set(34, 48, 32);
+    this.sunLight.castShadow = true;
     // 依裝置自動調適陰影品質（iPad/行動端 1024×1024，桌面端 2048×2048）
     const shadowRes = this.isTouchDevice ? 1024 : 2048;
-    sunLight.shadow.mapSize.width = shadowRes;
-    sunLight.shadow.mapSize.height = shadowRes;
-    sunLight.shadow.camera.near = 8;
-    sunLight.shadow.camera.far = 140;
+    this.sunLight.shadow.mapSize.width = shadowRes;
+    this.sunLight.shadow.mapSize.height = shadowRes;
+    this.sunLight.shadow.camera.near = 8;
+    this.sunLight.shadow.camera.far = 140;
     const d = 42;
-    sunLight.shadow.camera.left = -d;
-    sunLight.shadow.camera.right = d;
-    sunLight.shadow.camera.top = d;
-    sunLight.shadow.camera.bottom = -d;
-    sunLight.shadow.bias = -0.0005;
-    sunLight.shadow.normalBias = 0.025;
-    this.scene.add(sunLight);
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.025;
+    this.scene.add(this.sunLight);
 
-    const rimLight = new THREE.DirectionalLight(0xb5dcff, 0.56);
-    rimLight.position.set(-28, 24, -28);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0xb5dcff, 0.56);
+    this.rimLight.position.set(-28, 24, -28);
+    this.scene.add(this.rimLight);
+
+    // 動態自適應畫質狀態（Tier 2 高清 -> Tier 1 平衡 -> Tier 0 省電順暢）
+    this.qualityTier = 2;
+    this.currentFps = 60;
+    this._fpsAccum = 0;
+    this._fpsFrames = 0;
+    this._highFpsStreak = 0;
+    this._qualityCooldown = 0;
+
+    // 依訪客實際當地時間即時套用晨／日／昏／夜自然光影氛圍（每分鐘平滑自動同步）
+    this._tmpColorA = new THREE.Color();
+    this._tmpColorB = new THREE.Color();
+    this.currentTimePhase = 'day';
+    this.applyRealTimeLighting(new Date());
+    this._timeSyncTimer = setInterval(() => {
+      if (!this.isPaused) this.applyRealTimeLighting(new Date());
+    }, 60000);
+  }
+
+  /**
+   * 依真實當地時間平滑插值計算晨昏／日夜自然光影、天空漸層、太陽軌跡與夜間溫馨窗燈
+   */
+  applyRealTimeLighting(date = new Date()) {
+    if (!this.skyMat || !this.sunLight || !this.hemiLight || !this.rimLight) return;
+
+    const hour = date.getHours() + date.getMinutes() / 60;
+    const keyframes = [
+      {
+        h: 0.0,
+        top: 0x101c3b, mid: 0x1f3561, bot: 0x2c4268, fog: 0x1e3256,
+        sunCol: 0xa6c8ff, sunInt: 0.72, sunPos: [-24, 38, 24],
+        hemiSky: 0x5c7ec2, hemiGnd: 0x3b3d54, hemiInt: 0.64,
+        rimCol: 0x7aa4e8, rimInt: 0.42, exp: 0.96, night: 1.0, phase: 'night',
+      },
+      {
+        h: 5.2,
+        top: 0x182952, mid: 0x354b7a, bot: 0x73637d, fog: 0x394a72,
+        sunCol: 0xffb88c, sunInt: 0.85, sunPos: [38, 18, 20],
+        hemiSky: 0x8ea4d6, hemiGnd: 0x6b5c61, hemiInt: 0.72,
+        rimCol: 0x9bb5e8, rimInt: 0.44, exp: 0.99, night: 0.72, phase: 'dawn',
+      },
+      {
+        h: 6.8,
+        top: 0x679fd9, mid: 0xd9e4f5, bot: 0xfad2b8, fog: 0xefe1d4,
+        sunCol: 0xffd5a6, sunInt: 1.52, sunPos: [40, 26, 22],
+        hemiSky: 0xd9ecff, hemiGnd: 0xdec4a4, hemiInt: 0.88,
+        rimCol: 0xb9d8ff, rimInt: 0.5, exp: 1.04, night: 0.12, phase: 'dawn',
+      },
+      {
+        h: 9.0,
+        top: 0x74b7e6, mid: 0xd0eaf7, bot: 0xfcf4e3, fog: 0xe8f2ef,
+        sunCol: 0xfff4de, sunInt: 1.88, sunPos: [34, 48, 32],
+        hemiSky: 0xe6f4ff, hemiGnd: 0xead9bc, hemiInt: 0.98,
+        rimCol: 0xb5dcff, rimInt: 0.56, exp: 1.07, night: 0.0, phase: 'day',
+      },
+      {
+        h: 15.2,
+        top: 0x72b4e4, mid: 0xd4ebf6, bot: 0xfcf2de, fog: 0xe9f0eb,
+        sunCol: 0xfff0d4, sunInt: 1.82, sunPos: [14, 46, 36],
+        hemiSky: 0xe6f2ff, hemiGnd: 0xe8d5b5, hemiInt: 0.96,
+        rimCol: 0xb5d8ff, rimInt: 0.54, exp: 1.06, night: 0.0, phase: 'day',
+      },
+      {
+        h: 17.6,
+        top: 0x4f72b5, mid: 0xd69f8c, bot: 0xfac082, fog: 0xe8c7b0,
+        sunCol: 0xffb366, sunInt: 1.58, sunPos: [-36, 20, 28],
+        hemiSky: 0xffd9ba, hemiGnd: 0x9c7668, hemiInt: 0.82,
+        rimCol: 0xa3b9eb, rimInt: 0.48, exp: 1.03, night: 0.25, phase: 'dusk',
+      },
+      {
+        h: 19.2,
+        top: 0x1e305e, mid: 0x4d4c78, bot: 0x9c6e78, fog: 0x3b4368,
+        sunCol: 0xb8c8f5, sunInt: 0.82, sunPos: [-30, 28, 24],
+        hemiSky: 0x7488bf, hemiGnd: 0x4d485c, hemiInt: 0.68,
+        rimCol: 0x89a8e0, rimInt: 0.44, exp: 0.98, night: 0.82, phase: 'dusk',
+      },
+      {
+        h: 20.6,
+        top: 0x101c3b, mid: 0x1f3561, bot: 0x2c4268, fog: 0x1e3256,
+        sunCol: 0xa6c8ff, sunInt: 0.72, sunPos: [-24, 38, 24],
+        hemiSky: 0x5c7ec2, hemiGnd: 0x3b3d54, hemiInt: 0.64,
+        rimCol: 0x7aa4e8, rimInt: 0.42, exp: 0.96, night: 1.0, phase: 'night',
+      },
+      {
+        h: 24.0,
+        top: 0x101c3b, mid: 0x1f3561, bot: 0x2c4268, fog: 0x1e3256,
+        sunCol: 0xa6c8ff, sunInt: 0.72, sunPos: [-24, 38, 24],
+        hemiSky: 0x5c7ec2, hemiGnd: 0x3b3d54, hemiInt: 0.64,
+        rimCol: 0x7aa4e8, rimInt: 0.42, exp: 0.96, night: 1.0, phase: 'night',
+      },
+    ];
+
+    let a = keyframes[0];
+    let b = keyframes[keyframes.length - 1];
+    for (let i = 0; i < keyframes.length - 1; i++) {
+      if (hour >= keyframes[i].h && hour <= keyframes[i + 1].h) {
+        a = keyframes[i];
+        b = keyframes[i + 1];
+        break;
+      }
+    }
+    const span = Math.max(0.001, b.h - a.h);
+    const t = Math.max(0, Math.min(1, (hour - a.h) / span));
+    const lerp = (u, v) => u + (v - u) * t;
+    const lerpHex = (target, c1, c2) => {
+      this._tmpColorA.setHex(c1);
+      this._tmpColorB.setHex(c2);
+      target.copy(this._tmpColorA).lerp(this._tmpColorB, t);
+    };
+
+    lerpHex(this.skyMat.uniforms.topColor.value, a.top, b.top);
+    lerpHex(this.skyMat.uniforms.midColor.value, a.mid, b.mid);
+    lerpHex(this.skyMat.uniforms.bottomColor.value, a.bot, b.bot);
+    lerpHex(this.scene.background, a.fog, b.fog);
+    if (this.scene.fog) lerpHex(this.scene.fog.color, a.fog, b.fog);
+
+    lerpHex(this.sunLight.color, a.sunCol, b.sunCol);
+    this.sunLight.intensity = lerp(a.sunInt, b.sunInt);
+    this.sunLight.position.set(
+      lerp(a.sunPos[0], b.sunPos[0]),
+      lerp(a.sunPos[1], b.sunPos[1]),
+      lerp(a.sunPos[2], b.sunPos[2])
+    );
+
+    lerpHex(this.hemiLight.color, a.hemiSky, b.hemiSky);
+    lerpHex(this.hemiLight.groundColor, a.hemiGnd, b.hemiGnd);
+    this.hemiLight.intensity = lerp(a.hemiInt, b.hemiInt);
+
+    lerpHex(this.rimLight.color, a.rimCol, b.rimCol);
+    this.rimLight.intensity = lerp(a.rimInt, b.rimInt);
+
+    if (this.renderer) {
+      this.renderer.toneMappingExposure = lerp(a.exp, b.exp);
+    }
+
+    const night = lerp(a.night, b.night);
+    this.currentTimePhase = t < 0.5 ? a.phase : b.phase;
+
+    // 暮光與夜晚自動點亮路燈球泡、發光徽標與課室溫馨暖黃窗光
+    const glowMat = assetsPool.getVertexColorMaterial('glow');
+    if (glowMat) {
+      glowMat.emissiveIntensity = 0.34 + night * 1.15;
+    }
+    const glassMat = assetsPool.getVertexColorMaterial('glass');
+    if (glassMat && glassMat.emissive) {
+      glassMat.emissive.setHex(0xf5c86e);
+      glassMat.emissiveIntensity = night * 0.22;
+    }
+
+    if (this.starField) {
+      const starAlpha = Math.max(0, (night - 0.35) / 0.65);
+      this.starField.visible = starAlpha > 0.02;
+      this.starField.material.opacity = starAlpha * 0.85;
+    }
+
+    this.requestShadowUpdate();
   }
 
   _setupControls() {
@@ -1907,17 +2088,77 @@ export class CampusSceneManager {
     });
   }
 
+  _getTargetPixelRatio() {
+    const raw = window.devicePixelRatio || 1;
+    if (this.qualityTier >= 2) return Math.min(raw, 2);
+    if (this.qualityTier === 1) return Math.min(raw, 1.25);
+    return 1;
+  }
+
+  _applyQualityTier(tier) {
+    const clamped = Math.max(0, Math.min(2, tier));
+    if (clamped === this.qualityTier) return;
+    this.qualityTier = clamped;
+    if (!this.renderer) return;
+
+    this.renderer.setPixelRatio(this._getTargetPixelRatio());
+    const enableShadows = this.qualityTier >= 1;
+    if (this.sunLight) this.sunLight.castShadow = enableShadows;
+    this.renderer.shadowMap.enabled = enableShadows;
+    if (enableShadows) this.requestShadowUpdate();
+  }
+
+  /**
+   * 動態 FPS 偵測與三段自適應畫質降級（Dynamic DPR Scaling）
+   * 確保舊款 iPad／行動裝置在低於 35 FPS 時平滑下調解析度，維持流暢互動體驗。
+   */
+  _updateAdaptiveQuality(rawDt) {
+    if (rawDt <= 0 || rawDt > 0.5) return;
+    if (this._qualityCooldown > 0) {
+      this._qualityCooldown -= rawDt;
+      return;
+    }
+
+    this._fpsAccum += rawDt;
+    this._fpsFrames += 1;
+    if (this._fpsFrames < 30) return;
+
+    const avgFps = this._fpsFrames / this._fpsAccum;
+    this.currentFps = Math.round(avgFps);
+    this._fpsAccum = 0;
+    this._fpsFrames = 0;
+
+    if (avgFps < 35 && this.qualityTier === 2) {
+      this._highFpsStreak = 0;
+      this._applyQualityTier(1);
+      this._qualityCooldown = 3.5;
+    } else if (avgFps < 26 && this.qualityTier === 1) {
+      this._highFpsStreak = 0;
+      this._applyQualityTier(0);
+      this._qualityCooldown = 4.5;
+    } else if (avgFps > 52 && this.qualityTier < 2) {
+      this._highFpsStreak += 1;
+      if (this._highFpsStreak >= 4) {
+        this._highFpsStreak = 0;
+        this._applyQualityTier(this.qualityTier + 1);
+        this._qualityCooldown = 5.0;
+      }
+    } else {
+      this._highFpsStreak = 0;
+    }
+  }
+
   _handleResize() {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this._getTargetPixelRatio());
   }
 
   /* ==========================================================================
-     6. 渲染循環（含 Phase 2 < 8ms 分幀執行、Pop-in 動效、閒置樓層內裝懶加載）
+     6. 渲染循環（含 Phase 2 < 8ms 分幀執行、動態畫質自適應與閒置樓層內裝懶加載）
      ========================================================================== */
   setPaused(paused) {
     if (this.isPaused === paused) return;
@@ -1929,6 +2170,8 @@ export class CampusSceneManager {
       }
     } else {
       this.clock.getDelta();
+      this._fpsAccum = 0;
+      this._fpsFrames = 0;
       this._startLoop();
     }
   }
@@ -1955,7 +2198,8 @@ export class CampusSceneManager {
         return;
       }
       this.rafId = requestAnimationFrame(tick);
-      const dt = Math.min(this.clock.getDelta(), 0.05);
+      const rawDt = this.clock.getDelta();
+      const dt = Math.min(rawDt, 0.05);
       const elapsed = this.clock.elapsedTime;
 
       this._processBackgroundQueue();
@@ -1966,6 +2210,9 @@ export class CampusSceneManager {
       this._animateAtmosphere(dt, elapsed);
       this.renderer.render(this.scene, this.camera);
       this._updateFloatingPins();
+      if (this._phase2Done) {
+        this._updateAdaptiveQuality(rawDt);
+      }
     };
     this.rafId = requestAnimationFrame(tick);
   }

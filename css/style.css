@@ -1702,6 +1702,260 @@ button {
   font-weight: 800;
 }
 
+/* ==========================================================================
+   校園尋寶集章護照（Stamp Rally）
+   ========================================================================== */
+.stamp-header-btn {
+  padding: 0 0.72rem;
+  border: 1.5px solid rgba(245, 158, 11, 0.36);
+  color: #92400e;
+}
+.stamp-header-btn.complete {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border-color: #f59e0b;
+}
+.stamp-header-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+.stamp-count-pill {
+  padding: 0.12rem 0.45rem;
+  border-radius: 9999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.stamp-header-btn.pulse {
+  animation: stampPop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes stampPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+.stamp-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.stamp-card {
+  width: min(94vw, 600px);
+  max-height: 88dvh;
+  border-radius: 1.65rem;
+  padding: 1.25rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  overflow: hidden;
+}
+
+.stamp-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.stamp-eyebrow {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #059669;
+  letter-spacing: 0.04em;
+}
+.stamp-title {
+  margin: 0.15rem 0 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ink-900);
+}
+.stamp-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-500);
+  line-height: 1.45;
+}
+
+.stamp-progress-wrap {
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 1rem;
+  padding: 0.7rem 0.9rem;
+}
+.stamp-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.45rem;
+}
+.stamp-progress-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--cwsj-deep);
+}
+.stamp-progress-pct {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #d97706;
+}
+.stamp-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+.stamp-progress-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #10b981, #f59e0b);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stamp-complete-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border: 1.5px solid #f59e0b;
+  color: #78350f;
+}
+.stamp-trophy { font-size: 1.85rem; line-height: 1; }
+.stamp-complete-banner strong { font-size: 0.88rem; font-weight: 800; display: block; }
+.stamp-complete-banner p { margin: 0.15rem 0 0; font-size: 0.74rem; font-weight: 600; }
+
+.stamp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.65rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.stamp-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 1rem;
+  text-align: left;
+  border: 1.5px dashed rgba(100, 116, 139, 0.32);
+  background: rgba(255, 255, 255, 0.62);
+  transition: transform 0.16s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+.stamp-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--cwsj-primary);
+  background: rgba(255, 255, 255, 0.92);
+}
+.stamp-item.collected {
+  border-style: solid;
+  border-color: rgba(16, 185, 129, 0.55);
+  background: linear-gradient(135deg, rgba(236, 253, 245, 0.95), rgba(254, 249, 195, 0.55));
+}
+
+.stamp-seal {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--ink-400);
+  border: 2px dashed rgba(148, 163, 184, 0.45);
+}
+.stamp-item.collected .stamp-seal {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 6px 14px -4px rgba(16, 185, 129, 0.55);
+}
+
+.stamp-item-body { min-width: 0; flex: 1; }
+.stamp-item-top {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.15rem;
+}
+.stamp-item-floor {
+  padding: 0.08rem 0.42rem;
+  border-radius: 9999px;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+.stamp-item-status {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--ink-400);
+}
+.stamp-item.collected .stamp-item-status {
+  color: #059669;
+}
+.stamp-item-name {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stamp-item-game {
+  margin: 0.1rem 0 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stamp-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+.stamp-reset-btn {
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border-radius: 0.8rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-500);
+  background: rgba(15, 23, 42, 0.05);
+}
+.stamp-reset-btn:hover { background: rgba(239, 68, 68, 0.1); color: #dc2626; }
+.stamp-done-btn {
+  min-height: 42px;
+  padding: 0 1.25rem;
+  border-radius: 0.9rem;
+  background: linear-gradient(135deg, #10b981, #0d9488);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  box-shadow: 0 8px 18px -6px rgba(16, 185, 129, 0.52);
+}
+
 /* Toast */
 .toast {
   position: fixed;

@@ -1,0 +1,26 @@
+{
+  "name": "彩雲聖若瑟小學｜3D 虛擬校園導覽",
+  "short_name": "彩雲 3D 校園",
+  "description": "立體微縮 3D 校園導覽、男學生樓梯漫遊、集章尋寶與學科互動小遊戲",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e9f5f0",
+  "theme_color": "#2e8b6f",
+  "lang": "zh-Hant-HK",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
