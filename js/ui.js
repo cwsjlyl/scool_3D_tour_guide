@@ -23,6 +23,7 @@ export class CampusUIController {
     onGameToggle,
     onToggleWalkMode,
     onJoystickMove,
+    onClimbStairs,
   }) {
     this.campusData = campusData;
     this.onSelectFloor = onSelectFloor;
@@ -32,6 +33,7 @@ export class CampusUIController {
     this.onGameToggle = onGameToggle;
     this.onToggleWalkMode = onToggleWalkMode || (() => {});
     this.onJoystickMove = onJoystickMove || (() => {});
+    this.onClimbStairs = onClimbStairs || (() => {});
 
     this.currentRoom = null;
     this.galleryIndex = 0;
@@ -42,17 +44,22 @@ export class CampusUIController {
 
     this.walkModeActive = false;
     this.studentNearbyRoom = null;
+    this.studentStairInfo = null;
 
-    // 背景音樂
+    // 柔和校園背景音樂狀態（首次互動自動柔和啟動，隨時一鍵靜音）
     this.bgmEnabled = false;
+    this.bgmUserMuted = false;
     this.bgmAudio = null;
     this.audioCtx = null;
-    this.chimeTimer = null;
+    this.bgmMasterGain = null;
+    this.bgmFilter = null;
+    this.bgmTimers = [];
 
     this._cacheElements();
     this._renderFloorButtons();
     this._bindEvents();
     this._bindVirtualJoystick();
+    this._armBgmAutoStart();
   }
 
   _cacheElements() {
@@ -72,6 +79,15 @@ export class CampusUIController {
       walkHud: document.getElementById('walk-hud'),
       walkJoystick: document.getElementById('walk-joystick'),
       walkJoystickKnob: document.getElementById('walk-joystick-knob'),
+      walkFloorPill: document.getElementById('walk-floor-pill'),
+      walkFloorText: document.getElementById('walk-floor-text'),
+      walkStairBanner: document.getElementById('walk-stair-banner'),
+      walkStairTitle: document.getElementById('walk-stair-title'),
+      walkStairFloor: document.getElementById('walk-stair-floor'),
+      btnStairUp: document.getElementById('btn-stair-up'),
+      btnStairDown: document.getElementById('btn-stair-down'),
+      btnStairUpLabel: document.getElementById('btn-stair-up-label'),
+      btnStairDownLabel: document.getElementById('btn-stair-down-label'),
       walkRoomBanner: document.getElementById('walk-room-banner'),
       walkRoomName: document.getElementById('walk-room-name'),
       btnWalkInspectRoom: document.getElementById('btn-walk-inspect-room'),
@@ -190,7 +206,48 @@ export class CampusUIController {
     }
     if (!this.walkModeActive) {
       this.setStudentNearbyRoom(null);
+      this.setStudentStairZone(null);
     }
+  }
+
+  setWalkFloorLabel(floorId) {
+    const names = {
+      GF: 'G/F 地下',
+      '1F': '1/F 一樓',
+      '2F': '2/F 二樓',
+      '3F': '3/F 三樓',
+      '4F': '4/F 四樓',
+      '5F': '5/F 五樓',
+      '6F': '6/F 六樓',
+      ROOF: '天台 (ROOF)',
+    };
+    const label = names[floorId] || floorId;
+    if (this.el.walkFloorText) {
+      const tip =
+        floorId === 'ROOF'
+          ? '已達天台最高層・可往樓梯落 6/F'
+          : floorId === 'GF'
+            ? '可往左右兩側樓梯上一層'
+            : '可往左右兩側樓梯上落樓層';
+      this.el.walkFloorText.textContent = `目前樓層：${label}・${tip}`;
+    }
+  }
+
+  setStudentStairZone(stairInfo) {
+    this.studentStairInfo = stairInfo || null;
+    if (!this.el.walkStairBanner) return;
+    if (!stairInfo || !this.walkModeActive) {
+      this.el.walkStairBanner.classList.add('hidden');
+      return;
+    }
+
+    this.el.walkStairTitle.textContent = stairInfo.label;
+    this.el.walkStairFloor.textContent = stairInfo.floorLabel;
+    this.el.btnStairUp.disabled = !stairInfo.canGoUp;
+    this.el.btnStairDown.disabled = !stairInfo.canGoDown;
+    this.el.btnStairUpLabel.textContent = stairInfo.upLabel;
+    this.el.btnStairDownLabel.textContent = stairInfo.downLabel;
+    this.el.walkStairBanner.classList.remove('hidden');
   }
 
   setStudentNearbyRoom(room) {
@@ -280,6 +337,23 @@ export class CampusUIController {
   }
 
   setActiveFloor(floorId) {
+    this.setWalkFloorLabel(floorId);
+    if (floorId === 'ROOF') {
+      this.el.floorButtons.querySelectorAll('.floor-btn').forEach((btn) => {
+        btn.classList.remove('active');
+      });
+      if (this.el.activeFloorSubtitle) {
+        this.el.activeFloorSubtitle.textContent = '天台（太陽能光電板與全景平台・最高層）';
+      }
+      if (this.el.floorInfoDot) {
+        this.el.floorInfoDot.style.backgroundColor = '#0ea5e9';
+      }
+      if (this.el.floorInfoText) {
+        this.el.floorInfoText.textContent = '身處校舍天台（ROOF），可飽覽太陽能板與周邊景致，並從左右樓梯步落 6/F';
+      }
+      return;
+    }
+
     const floor = this.campusData.floors.find((f) => f.id === floorId) || this.campusData.floors[0];
     this.el.floorButtons.querySelectorAll('.floor-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.floorId === floor.id);
@@ -409,6 +483,14 @@ export class CampusUIController {
         });
         this.el.galleryDots.appendChild(dot);
       });
+
+      // 【體驗優化】靜默預載下一張實景相片，左右滑動切換零等待
+      const nextPhoto = photos[(this.galleryIndex + 1) % photos.length];
+      if (nextPhoto?.url && nextPhoto.url !== photo.url) {
+        const pre = new Image();
+        pre.decoding = 'async';
+        pre.src = nextPhoto.url;
+      }
     }
   }
 
@@ -537,7 +619,7 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
-     7. 相片燈箱、新手指引與輕音樂
+     7. 相片燈箱、操作指引與柔和多聲部校園輕音樂（Warm Ambient Piano + Celesta）
      ========================================================================== */
   openLightbox() {
     const photo = this.currentRoom?.photos?.[this.galleryIndex];
@@ -575,58 +657,156 @@ export class CampusUIController {
     }
   }
 
-  toggleBgm() {
-    this.bgmEnabled = !this.bgmEnabled;
+  _syncBgmIcons() {
+    if (!this.el.btnToggleBgm) return;
     this.el.btnToggleBgm.setAttribute('aria-pressed', String(this.bgmEnabled));
     this.el.iconBgmOff.classList.toggle('hidden', this.bgmEnabled);
     this.el.iconBgmOn.classList.toggle('hidden', !this.bgmEnabled);
+  }
+
+  /**
+   * 依瀏覽器音訊政策，在訪客首次點擊／觸控畫面時柔和自動啟動校園輕音樂
+   * （若訪客主動點擊靜音鈕，則尊重選擇不自動重啟）
+   */
+  _armBgmAutoStart() {
+    const tryAutoStart = (e) => {
+      if (e.target && this.el.btnToggleBgm && this.el.btnToggleBgm.contains(e.target)) {
+        cleanup();
+        return;
+      }
+      if (!this.bgmUserMuted && !this.bgmEnabled) {
+        this.bgmEnabled = true;
+        this._syncBgmIcons();
+        this._startBgm();
+      }
+      cleanup();
+    };
+    const cleanup = () => {
+      window.removeEventListener('pointerdown', tryAutoStart, true);
+      window.removeEventListener('keydown', tryAutoStart, true);
+    };
+    window.addEventListener('pointerdown', tryAutoStart, { capture: true, passive: true });
+    window.addEventListener('keydown', tryAutoStart, { capture: true, passive: true });
+  }
+
+  toggleBgm() {
+    this.bgmEnabled = !this.bgmEnabled;
+    this.bgmUserMuted = !this.bgmEnabled;
+    this._syncBgmIcons();
 
     if (this.bgmEnabled) {
       this._startBgm();
-      this.showToast('已開啟校園輕音樂 🎵');
+      this.showToast('已開啟柔和校園背景音樂 🎵');
     } else {
       this._stopBgm();
       this.showToast('已靜音 🔇');
     }
   }
 
+  /**
+   * 柔和療癒多聲部校園配樂（低通暖色電鋼琴和弦墊音 + 輕柔音樂盒五聲旋律）
+   * 若日後放入自訂 `assets/audio/campus-bgm.mp3`，亦可輕鬆改以 Audio 播放。
+   */
   _startBgm() {
+    this._stopBgm();
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    if (!this.audioCtx) this.audioCtx = new AudioCtx();
-    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
 
-    const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-    let step = 0;
+    if (!this.audioCtx) {
+      this.audioCtx = new AudioCtx();
+    }
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
 
-    const playSoftNote = () => {
-      if (!this.bgmEnabled || !this.audioCtx) return;
-      const now = this.audioCtx.currentTime;
-      const osc = this.audioCtx.createOscillator();
-      const gain = this.audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = notes[step % notes.length];
-      step += Math.random() > 0.45 ? 1 : 2;
+    const ctx = this.audioCtx;
+    const master = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1150;
+    filter.Q.value = 0.7;
 
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.04, now + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+    master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 1.4);
 
-      osc.connect(gain);
-      gain.connect(this.audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 2.25);
+    filter.connect(master);
+    master.connect(ctx.destination);
+    this.bgmMasterGain = master;
+    this.bgmFilter = filter;
+
+    // 溫暖明亮的校園抒情和弦進行（C 大調：Cmaj7 → Am7 → Fmaj7 → G6 → Em7 → Am7 → Dm9 → G7sus4）
+    const progression = [
+      { bass: 130.81, chord: [261.63, 329.63, 392.0, 493.88], arp: [523.25, 659.25, 783.99, 659.25] },
+      { bass: 110.0, chord: [220.0, 261.63, 329.63, 392.0], arp: [523.25, 587.33, 659.25, 523.25] },
+      { bass: 174.61, chord: [261.63, 329.63, 349.23, 440.0], arp: [659.25, 783.99, 880.0, 659.25] },
+      { bass: 196.0, chord: [246.94, 293.66, 329.63, 392.0], arp: [783.99, 659.25, 587.33, 659.25] },
+      { bass: 164.81, chord: [246.94, 293.66, 329.63, 392.0], arp: [659.25, 783.99, 987.77, 783.99] },
+      { bass: 110.0, chord: [220.0, 261.63, 329.63, 440.0], arp: [880.0, 783.99, 659.25, 523.25] },
+      { bass: 146.83, chord: [261.63, 329.63, 349.23, 440.0], arp: [587.33, 659.25, 783.99, 659.25] },
+      { bass: 196.0, chord: [261.63, 293.66, 392.0, 440.0], arp: [659.25, 587.33, 523.25, 587.33] },
+    ];
+
+    let barIndex = 0;
+
+    const playVoice = (freq, startAt, duration, peakGain, type = 'sine') => {
+      if (!this.bgmEnabled || !this.audioCtx || !this.bgmFilter) return;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startAt);
+
+      env.gain.setValueAtTime(0.0001, startAt);
+      env.gain.linearRampToValueAtTime(peakGain, startAt + Math.min(0.28, duration * 0.2));
+      env.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+
+      osc.connect(env);
+      env.connect(this.bgmFilter);
+      osc.start(startAt);
+      osc.stop(startAt + duration + 0.08);
     };
 
-    playSoftNote();
-    this.chimeTimer = setInterval(playSoftNote, 2400);
+    const scheduleBar = () => {
+      if (!this.bgmEnabled || !this.audioCtx) return;
+      const now = ctx.currentTime + 0.06;
+      const bar = progression[barIndex % progression.length];
+      barIndex += 1;
+
+      // 1. 溫厚低音根音長墊（Warm Pad Bass）
+      playVoice(bar.bass, now, 3.7, 0.14, 'sine');
+
+      // 2. 柔和和弦分解電鋼琴（錯開 45ms 營造真人指彈溫度）
+      bar.chord.forEach((f, idx) => {
+        playVoice(f, now + idx * 0.05, 3.3, 0.065, 'triangle');
+      });
+
+      // 3. 輕盈音樂盒旋律點綴（每拍一顆柔音）
+      bar.arp.forEach((f, idx) => {
+        const beatTime = now + idx * 0.92 + 0.18;
+        playVoice(f, beatTime, 1.55, 0.052, 'sine');
+        // 極輕微高八度泛音增添水晶溫潤感
+        playVoice(f * 2, beatTime + 0.01, 0.7, 0.011, 'sine');
+      });
+    };
+
+    scheduleBar();
+    const timer = setInterval(scheduleBar, 3680);
+    this.bgmTimers.push(timer);
   }
 
   _stopBgm() {
     if (this.bgmAudio) this.bgmAudio.pause();
-    if (this.chimeTimer) {
-      clearInterval(this.chimeTimer);
-      this.chimeTimer = null;
+    this.bgmTimers.forEach((id) => clearInterval(id));
+    this.bgmTimers = [];
+    if (this.bgmMasterGain && this.audioCtx) {
+      const now = this.audioCtx.currentTime;
+      try {
+        this.bgmMasterGain.gain.cancelScheduledValues(now);
+        this.bgmMasterGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      } catch {
+        // 忽略已關閉之 AudioContext
+      }
+      this.bgmMasterGain = null;
+      this.bgmFilter = null;
     }
   }
 
@@ -679,6 +859,12 @@ export class CampusUIController {
           this.onSelectRoom(this.studentNearbyRoom.id);
         }
       });
+    }
+    if (this.el.btnStairUp) {
+      this.el.btnStairUp.addEventListener('click', () => this.onClimbStairs(1));
+    }
+    if (this.el.btnStairDown) {
+      this.el.btnStairDown.addEventListener('click', () => this.onClimbStairs(-1));
     }
 
     this.el.btnOpenDirectory.addEventListener('click', () => this.openDirectory());

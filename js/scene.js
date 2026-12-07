@@ -30,6 +30,7 @@ import {
   addHallTallWindowBay,
   addExteriorDrainpipe,
   addCorridorRailing,
+  addStaircaseFlight,
   createHallFlatRoof,
   createEastMainEntranceLandmark,
   createDetailedRooftop,
@@ -45,6 +46,17 @@ import {
 } from './models.js';
 
 const FLOOR_ORDER = ['GF', '1F', '2F', '3F', '4F', '5F', '6F'];
+const WALK_FLOOR_ORDER = ['GF', '1F', '2F', '3F', '4F', '5F', '6F', 'ROOF'];
+const WALK_FLOOR_LABELS = {
+  GF: 'G/F 地下',
+  '1F': '1/F 一樓',
+  '2F': '2/F 二樓',
+  '3F': '3/F 三樓',
+  '4F': '4/F 四樓',
+  '5F': '5/F 五樓',
+  '6F': '6/F 六樓',
+  ROOF: '天台 (ROOF)',
+};
 
 function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);
@@ -64,6 +76,9 @@ export class CampusSceneManager {
     onPhase1Ready,
     onPhase2Ready,
     onStudentRoomChange,
+    onStudentStairChange,
+    onStudentFloorChange,
+    onToast,
   }) {
     this.container = container;
     this.pinLayer = pinLayer;
@@ -73,6 +88,9 @@ export class CampusSceneManager {
     this.onPhase1Ready = onPhase1Ready || (() => {});
     this.onPhase2Ready = onPhase2Ready || (() => {});
     this.onStudentRoomChange = onStudentRoomChange || (() => {});
+    this.onStudentStairChange = onStudentStairChange || (() => {});
+    this.onStudentFloorChange = onStudentFloorChange || (() => {});
+    this.onToast = onToast || (() => {});
 
     this.isTouchDevice =
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
@@ -89,6 +107,7 @@ export class CampusSceneManager {
     this.floorGroups = new Map(); // floorId -> { group, baseY, floorH, levelIndex, interiorBuilt, detailBuilt, roomMeta[] }
     this.hallFlatRoofGroup = null;
     this.roofGroup = null;
+    this.mainRoofY = 17.1;
     this.facadeSignGroup = null;
     this.entranceLandmark = null;
 
@@ -109,16 +128,21 @@ export class CampusSceneManager {
     this._popInTargets = [];
     this._lazyInteriorOrder = ['GF', '1F', '2F', '3F', '4F', '5F', '6F'];
 
-    // 3D 男學生漫遊狀態
+    // 3D 男學生漫遊、樓梯上落與 2D 物理碰撞狀態
     this.student = null;
     this.walkMode = false;
     this.studentFloorId = 'GF';
     this.studentWalkPhase = 0;
     this.studentRoomId = null;
+    this.studentStairZone = null; // 'ST2' | 'ST1' | null
+    this._lastStairKey = null;
+    this.isClimbingStairs = false;
     this.studentKeys = { up: false, down: false, left: false, right: false };
     this.joystickInput = { x: 0, y: 0 };
     this.walkTarget = null; // 點地行走目標 { x, z }
+    this._walkStuckTime = 0;
     this._walkPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this._floorColliderCache = new Map(); // floorId -> { walkable[], obstacles[], circles[] }
 
     // Raycaster 與防誤觸追蹤
     this.raycaster = new THREE.Raycaster();
@@ -218,6 +242,18 @@ export class CampusSceneManager {
     this.renderer.shadowMap.needsUpdate = true;
 
     this.container.appendChild(this.renderer.domElement);
+
+    // 【架構穩健性】WebGL Context 遺失保護與自動復原（iPad Safari 背景休眠防護）
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.setPaused(true);
+      this.onToast('圖形上下文暫停中，正在自動復原…');
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.requestShadowUpdate();
+      this.setPaused(false);
+      this.onToast('3D 場景已自動復原 ✨');
+    });
   }
 
   requestShadowUpdate() {
@@ -359,10 +395,10 @@ export class CampusSceneManager {
       const isHallFloor = floorId === '1F';
       const b = new PartBuilder();
 
-      // 樓板、外凸腰線與底層踢腳線
+      // 樓板、外凸腰線與貫通左右樓梯（ST 2 ↔ ST 1）之主走廊底板
       b.addBox(23.94, 0.24, 4.65, { pos: [-3.03, 0.12, 3.9], color: 0xeef2f0 });
       b.addBox(24.24, 0.12, 4.92, { pos: [-3.03, 0.12, 3.9], color: 0xffffff });
-      b.addBox(29.6, 0.22, 1.8, { pos: [-0.2, 0.11, 0.75], color: 0xf4f0e8 });
+      b.addBox(33.6, 0.22, 1.88, { pos: [1.8, 0.11, 0.75], color: 0xf4f0e8 });
 
       if (isGround || isHallFloor) {
         b.addBox(17.34, 0.24, 8.2, { pos: [-3.67, 0.12, -4.0], color: 0xeef2f0 });
@@ -380,10 +416,32 @@ export class CampusSceneManager {
         b.addBox(1.85, 0.2, 5.4, { pos: [13.34, 0.1, 4.45], color: 0xf4f5f4 });
       }
 
-      // 主結構端牆、ST 1 / ST 2 樓梯塔與突出承重柱
+      // 主結構端牆、左右開敞式多級樓梯（對應附圖紅圈：西翼 ST 2 與東翼 ST 1）、後翼洗手間及承重柱
       b.addBox(0.32, floorH, 4.75, { pos: [-14.96, floorH / 2, 3.9], color: 0xf8faf9 });
-      b.addBox(2.66, floorH, 3.9, { pos: [-13.67, floorH / 2, -0.35], color: 0xf8faf9 });
-      b.addBox(3.85, floorH, 7.85, { pos: [16.65, floorH / 2, -4.15], color: 0xf6f8f9 });
+
+      // 左側樓梯（ST 2，每層均可讓男學生走入上落樓層！）
+      b.addBox(2.66, 0.24, 3.55, { pos: [-13.67, 0.12, -0.55], color: 0xeef2f0 });
+      addStaircaseFlight(b, {
+        x: -13.67,
+        z: -0.55,
+        w: 2.52,
+        d: 3.25,
+        floorH,
+        hasUpper: true,
+      });
+
+      // 右側後翼洗手間核心（z = -8.08 ~ -2.08）＋右側樓梯（ST 1，z = -1.9 ~ +1.3，朝走廊敞開！）
+      b.addBox(3.85, floorH, 6.0, { pos: [16.65, floorH / 2, -5.08], color: 0xf6f8f9 });
+      b.addBox(3.85, 0.24, 3.55, { pos: [16.65, 0.12, -0.3], color: 0xeef2f0 });
+      addStaircaseFlight(b, {
+        x: 16.55,
+        z: -0.3,
+        w: 3.55,
+        d: 3.2,
+        floorH,
+        hasUpper: true,
+      });
+
       b.addBox(2.66, floorH, 4.65, { pos: [7.61, floorH / 2, 3.9], color: 0xf8faf9 });
       b.addBox(0.28, floorH, 8.0, { pos: [5.0, floorH / 2, -4.08], color: 0xf7f9fa });
 
@@ -438,12 +496,12 @@ export class CampusSceneManager {
     this.proceduralCampusGroup.add(this.entranceLandmark);
 
     const f6Cfg = this.campusData.floors.find((f) => f.id === '6F');
-    const mainRoofY = f6Cfg ? f6Cfg.elevation + f6Cfg.height : 17.1;
-    this._buildWestFacadeSign(mainRoofY);
+    this.mainRoofY = f6Cfg ? f6Cfg.elevation + f6Cfg.height : 17.1;
+    this._buildWestFacadeSign(this.mainRoofY);
   }
 
   /**
-   * Phase 1：建立用室彩色地板、低矮隔間牆、遊戲翡翠熱點與點擊熱區（家具由懶加載按需生成）
+   * Phase 1：建立用室彩色地板、實體隔間牆（含真實門口開口）、遊戲翡翠熱點與點擊熱區
    */
   _buildInteractiveRoomShell(floorGroup, room, floorBaseY, floorH) {
     const { x, z, w, d } = room.bounds;
@@ -470,13 +528,46 @@ export class CampusSceneManager {
     floorPlate.receiveShadow = true;
     roomGroup.add(floorPlate);
 
-    const wallMat = assetsPool.getPartitionWallMaterial();
-    const wallH = Math.min(1.22, floorH * 0.52);
-    [-1, 1].forEach((side) => {
-      const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.1, wallH, d - 0.24), wallMat);
-      partWall.position.set(side * ((w - 0.16) / 2), 0.3 + wallH / 2, 0);
-      roomGroup.add(partWall);
-    });
+    const isOpenSpace = room.id === 'gf-covered-playground' || room.id === 'gf-main-entrance';
+    const isEastAnnex = x > 14.0 && z > 1.8;
+
+    if (!isOpenSpace) {
+      const wallMat = assetsPool.getPartitionWallMaterial();
+      const wallH = Math.min(1.22, floorH * 0.52);
+
+      if (isEastAnnex) {
+        // 東翼新翼用室：北／南／東側為實牆，西側朝向連廊保留寬敞 2.0 單位門口！
+        const northWall = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, wallH, 0.1), wallMat);
+        northWall.position.set(0, 0.3 + wallH / 2, -(d - 0.16) / 2);
+        roomGroup.add(northWall);
+
+        const doorGap = 2.1;
+        const pierD = Math.max(0.4, (d - 0.24 - doorGap) / 2);
+        [-1, 1].forEach((sideZ) => {
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(0.1, wallH, pierD), wallMat);
+          pier.position.set(-(w - 0.16) / 2, 0.3 + wallH / 2, sideZ * (doorGap / 2 + pierD / 2));
+          roomGroup.add(pier);
+        });
+      } else {
+        // 南／北翼用室：左右兩側實心隔間牆，朝走廊一面保留寬敞 2.0 單位門口！
+        [-1, 1].forEach((side) => {
+          const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.1, wallH, d - 0.24), wallMat);
+          partWall.position.set(side * ((w - 0.16) / 2), 0.3 + wallH / 2, 0);
+          roomGroup.add(partWall);
+        });
+
+        const doorZ = z > 1.0 ? -(d - 0.16) / 2 : (d - 0.16) / 2;
+        const doorGap = room.id === '1f-hall' ? 3.2 : 2.0;
+        const pierW = (w - 0.22 - doorGap) / 2;
+        if (pierW > 0.32) {
+          [-1, 1].forEach((sideX) => {
+            const pier = new THREE.Mesh(new THREE.BoxGeometry(pierW, wallH * 0.88, 0.1), wallMat);
+            pier.position.set(sideX * (doorGap / 2 + pierW / 2), 0.3 + (wallH * 0.88) / 2, doorZ);
+            roomGroup.add(pier);
+          });
+        }
+      }
+    }
 
     const hitMesh = new THREE.Mesh(
       new THREE.BoxGeometry(w - 0.06, floorH - 0.18, d - 0.06),
@@ -527,36 +618,38 @@ export class CampusSceneManager {
 
     // 2. 高細節天台設施（東翼頂層、水塔、太陽能板、避雷針、天線、冷氣機）
     this._phase2Queue.push(() => {
-      const f6Cfg = this.campusData.floors.find((f) => f.id === '6F');
-      const mainRoofY = f6Cfg ? f6Cfg.elevation + f6Cfg.height : 17.1;
-      this.roofGroup = createDetailedRooftop(mainRoofY);
-      this.roofGroup.visible = this.activeFloorId === 'ALL';
+      this.roofGroup = createDetailedRooftop(this.mainRoofY);
+      this.roofGroup.visible = this.activeFloorId === 'ALL' || this.studentFloorId === 'ROOF';
       this.proceduralCampusGroup.add(this.roofGroup);
       this._registerPopIn(this.roofGroup);
     });
 
-    // 3. 手工切面感頂點擾動 Low-Poly 樹林（InstancedMesh）
+    // 3. 深翠香港榕樹及周邊綠林（依《校舍外圍_google map.png》精準對齊圓形大樹花槽與東翼大榕樹！）
     this._phase2Queue.push(() => {
       const treeSpecs = [
-        [-28, -14.5, 1.45], [-23.5, -16.0, 1.75], [-18.5, -13.8, 1.55], [-13.5, -15.5, 1.85],
-        [-8.5, -13.2, 1.45], [-3.5, -15.4, 1.72], [1.5, -14.2, 1.58], [6.5, -15.8, 1.8],
-        [12.0, -14.2, 1.62], [17.8, -15.0, 1.75], [22.8, -13.2, 1.65], [25.6, -8.5, 1.5],
-        [-26, -9.8, 1.4], [-20.5, -9.5, 1.5], [-16.2, -10.8, 1.32], [-9.8, -10.8, 1.28],
-        [-3.5, -10.8, 1.25], [2.5, -11.0, 1.35], [22.5, -4.5, 1.4], [24.8, 0.5, 1.55],
-        [22.4, 6.6, 1.9], [24.2, 10.8, 1.52],
-        [2.6, 10.4, 1.35], [-1.8, 10.8, 1.15],
-        [-30.2, 1.2, 1.3], [-30.6, 8.2, 1.4], [-29.0, 14.0, 1.2],
+        // 後山翠綠樹群
+        [-28, -14.5, 1.48], [-23.5, -16.0, 1.78], [-18.5, -13.8, 1.58], [-13.5, -15.5, 1.88],
+        [-8.5, -13.2, 1.48], [-3.5, -15.4, 1.75], [1.5, -14.2, 1.62], [6.5, -15.8, 1.82],
+        [12.0, -14.2, 1.65], [17.8, -15.0, 1.78], [22.8, -13.2, 1.68], [25.6, -8.5, 1.55],
+        [-26, -9.8, 1.42], [-20.5, -9.5, 1.52], [-16.2, -10.8, 1.35], [-9.8, -10.8, 1.3],
+        [-3.5, -10.8, 1.28], [2.5, -11.0, 1.38], [22.5, -4.5, 1.45], [24.8, 0.5, 1.62],
+        // 東翼正門右側茂盛大榕樹（對應 校舍外圍_google map.png 右側濃密綠蔭）
+        [22.2, 6.2, 2.15], [24.4, 9.8, 1.72], [20.8, 12.2, 1.42],
+        // 主校舍前標誌性圓形灰石花槽內雙株大樹（x=-1.6, z=9.4）
+        [-2.35, 9.1, 1.46], [-0.85, 9.65, 1.28],
+        // 西側籃球場外圍綠化樹木（對應 校舍_1.jpg）
+        [-30.2, 1.2, 1.35], [-30.6, 8.2, 1.45], [-29.0, 14.0, 1.25], [-16.2, 13.6, 1.35],
       ];
       const trees = createInstancedLowPolyTrees(treeSpecs);
       this.scene.add(trees);
       this._registerPopIn(trees);
     });
 
-    // 4. 花槽灌木、長椅、路燈、護柱、候車亭圍欄、回收箱、單車架、小同學與飄浮白雲
+    // 4. 花槽灌木、長椅、銀灰球頂路燈、灰柱＋黃U形護欄、候車亭圍欄、回收箱、單車架、小同學與飄浮白雲
     this._phase2Queue.push(() => {
       const planters = createPlanterShrubs([
-        { x: -11.2, z: 10.6, w: 3.4, d: 1.3 },
-        { x: 17.8, z: 11.0, w: 3.6, d: 1.45 },
+        { x: -11.4, z: 9.8, w: 3.4, d: 1.3 },
+        { x: 18.8, z: 10.6, w: 3.2, d: 1.35 },
         { x: -16.2, z: -2.4, w: 2.6, d: 1.3 },
       ]);
       this.scene.add(planters);
@@ -564,15 +657,16 @@ export class CampusSceneManager {
 
       const props = createInstancedCampusProps({
         benches: [
-          [-7.6, 11.0, 0], [-4.2, 11.0, 0], [5.6, 11.5, 0], [14.2, 11.8, -Math.PI / 2],
+          [-7.8, 10.6, 0], [3.6, 10.8, 0], [15.4, 11.4, -Math.PI / 2],
         ],
         lamps: [
-          [-14.2, 12.6, Math.PI], [-6.2, 12.6, Math.PI], [4.2, 12.6, Math.PI],
-          [14.5, 12.8, Math.PI], [21.0, 11.2, -Math.PI / 2],
+          [-14.2, 13.4, Math.PI], [-5.2, 13.4, Math.PI], [3.4, 13.4, Math.PI],
+          [16.2, 13.4, Math.PI], [21.2, 11.4, -Math.PI / 2],
         ],
+        // 正門車路邊交替式「深灰圓石護柱＋亮黃U形鋼架」（精準還原 校舍外圍_google map.png）
         bollards: [
-          [9.2, 12.2], [10.4, 12.2], [11.6, 12.2], [12.8, 12.2],
-          [14.0, 12.2], [15.2, 12.2], [16.4, 12.2], [17.6, 12.2],
+          [4.8, 13.55], [6.4, 13.55], [8.0, 13.55], [9.6, 13.55],
+          [11.2, 13.55], [12.8, 13.55], [14.4, 13.55], [16.0, 13.55],
         ],
       });
       this.scene.add(props);
@@ -621,15 +715,16 @@ export class CampusSceneManager {
     const bayStart = -15.0;
     const bayW = 2.66;
 
-    // 樓梯塔 ST 2 西向深灰百葉窗 + ST 1 東向通風高窗
-    b.addBox(0.14, floorH * 0.45, 1.65, { pos: [-15.02, floorH * 0.54, -0.35], color: 0x5c7c91, bucket: 'glass' });
-    b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 + floorH * 0.24, -0.35], color: 0xffffff });
-    b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 - floorH * 0.24, -0.35], color: 0xffffff });
+    // 樓梯塔 ST 2 西向深灰百葉窗 + ST 1 東向樓梯與洗手間高窗
+    b.addBox(0.14, floorH * 0.45, 1.65, { pos: [-15.02, floorH * 0.54, -0.55], color: 0x5c7c91, bucket: 'glass' });
+    b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 + floorH * 0.24, -0.55], color: 0xffffff });
+    b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 - floorH * 0.24, -0.55], color: 0xffffff });
     [-0.18, 0.04, 0.24].forEach((oy) => {
-      b.addBox(0.16, 0.045, 1.6, { pos: [-15.04, floorH * 0.54 + oy, -0.35], color: 0x3b4852, bucket: 'metal' });
+      b.addBox(0.16, 0.045, 1.6, { pos: [-15.04, floorH * 0.54 + oy, -0.55], color: 0x3b4852, bucket: 'metal' });
     });
-    b.addBox(0.14, floorH * 0.34, 1.9, { pos: [18.58, floorH * 0.62, -2.6], color: 0x6ba7c9, bucket: 'glass' });
-    b.addBox(0.14, floorH * 0.34, 1.9, { pos: [18.58, floorH * 0.62, -5.8], color: 0x6ba7c9, bucket: 'glass' });
+    b.addBox(0.14, floorH * 0.38, 1.75, { pos: [18.58, floorH * 0.58, -0.3], color: 0x6ba7c9, bucket: 'glass' });
+    b.addBox(0.14, floorH * 0.34, 1.9, { pos: [18.58, floorH * 0.62, -3.5], color: 0x6ba7c9, bucket: 'glass' });
+    b.addBox(0.14, floorH * 0.34, 1.9, { pos: [18.58, floorH * 0.62, -6.2], color: 0x6ba7c9, bucket: 'glass' });
 
     // 外牆直立排水渠管（含固定箍環與彎頭）
     addExteriorDrainpipe(b, { x: -14.72, y0: 0, y1: floorH, z: 6.18, dirZ: 1 });
@@ -767,7 +862,7 @@ export class CampusSceneManager {
   }
 
   /* ==========================================================================
-     2. 【互動亮點】可操控 3D 男學生漫遊系統（支援鍵盤、iPad 虛擬搖桿與點地行走）
+     2. 【互動亮點】可操控 3D 男學生漫遊、真實物理防穿牆與全樓層樓梯上落系統
      ========================================================================== */
   _setupBoyStudentAvatar() {
     this.student = createBoyStudentCharacter({ scale: 1.05 });
@@ -780,6 +875,7 @@ export class CampusSceneManager {
   setWalkMode(enabled) {
     this.walkMode = Boolean(enabled);
     this.walkTarget = null;
+    this.isClimbingStairs = false;
     if (this.student) {
       this.student.guideRing.visible = this.walkMode;
     }
@@ -792,7 +888,10 @@ export class CampusSceneManager {
       this.teleportStudentToFloor(targetFloor, { snapCamera: true });
     } else {
       this.studentRoomId = null;
+      this.studentStairZone = null;
+      this._lastStairKey = null;
       this.onStudentRoomChange(null);
+      this.onStudentStairChange(null);
       this.controls.minDistance = 8;
       this.controls.maxDistance = 78;
     }
@@ -806,34 +905,442 @@ export class CampusSceneManager {
     }
   }
 
-  teleportStudentToFloor(floorId, { snapCamera = true } = {}) {
-    if (!this.student || floorId === 'ALL') return;
+  _getFloorWalkY(floorId) {
+    if (floorId === 'ROOF') {
+      return this.mainRoofY + 0.37;
+    }
     const info = this.floorGroups.get(floorId);
-    if (!info) return;
+    if (!info) return 0.16;
+    return info.baseY + (floorId === 'GF' ? 0.16 : 0.24);
+  }
+
+  _getStairZones(floorId) {
+    if (floorId === 'ROOF') {
+      return [
+        {
+          id: 'ST2',
+          label: '西翼天台樓梯口 (ST 2)',
+          minX: -12.35,
+          maxX: -10.2,
+          minZ: -1.4,
+          maxZ: 1.5,
+          spawnX: -11.35,
+          spawnZ: 0.65,
+          faceYaw: Math.PI / 2,
+        },
+        {
+          id: 'ST1',
+          label: '東翼天台樓梯口 (ST 1)',
+          minX: 12.6,
+          maxX: 14.45,
+          minZ: -1.2,
+          maxZ: 1.65,
+          spawnX: 13.5,
+          spawnZ: 0.72,
+          faceYaw: -Math.PI / 2,
+        },
+      ];
+    }
+    return [
+      {
+        id: 'ST2',
+        label: '西翼樓梯 (ST 2)',
+        minX: -14.85,
+        maxX: -12.38,
+        minZ: -2.15,
+        maxZ: 1.25,
+        spawnX: -13.67,
+        spawnZ: 0.68,
+        faceYaw: 0,
+      },
+      {
+        id: 'ST1',
+        label: '東翼樓梯 (ST 1)',
+        minX: 14.78,
+        maxX: 18.35,
+        minZ: -1.9,
+        maxZ: 1.35,
+        spawnX: 16.4,
+        spawnZ: 0.72,
+        faceYaw: 0,
+      },
+    ];
+  }
+
+  teleportStudentToFloor(floorId, { snapCamera = true, stairSide = null } = {}) {
+    if (!this.student || floorId === 'ALL') return;
+    if (floorId !== 'ROOF' && !this.floorGroups.has(floorId)) return;
 
     this.studentFloorId = floorId;
-    this.ensureFloorInterior(floorId);
+    if (floorId !== 'ROOF') {
+      this.ensureFloorInterior(floorId);
+    } else if (!this.roofGroup) {
+      this.roofGroup = createDetailedRooftop(this.mainRoofY);
+      this.proceduralCampusGroup.add(this.roofGroup);
+    }
     this.walkTarget = null;
 
-    // 依樓層選擇安全開闊的走廊／廣場出生點
-    const spawnY = info.baseY + (floorId === 'GF' ? 0.16 : 0.24);
-    const spawnPos = floorId === 'GF' ? { x: 10.6, z: 8.6 } : { x: 2.0, z: 0.75 };
+    const spawnY = this._getFloorWalkY(floorId);
+    let spawnPos;
+    let faceYaw = 0;
+
+    if (stairSide) {
+      const zone = this._getStairZones(floorId).find((z) => z.id === stairSide);
+      if (zone) {
+        spawnPos = { x: zone.spawnX, z: zone.spawnZ };
+        faceYaw = zone.faceYaw;
+      }
+    }
+    if (!spawnPos) {
+      if (floorId === 'GF') {
+        spawnPos = { x: 10.6, z: 8.6 };
+        faceYaw = Math.PI;
+      } else if (floorId === 'ROOF') {
+        spawnPos = { x: -11.35, z: 0.65 };
+        faceYaw = Math.PI / 2;
+      } else {
+        spawnPos = { x: 2.0, z: 0.75 };
+        faceYaw = 0;
+      }
+    }
+
     this.student.group.position.set(spawnPos.x, spawnY, spawnPos.z);
-    this.student.group.rotation.y = floorId === 'GF' ? Math.PI : 0;
+    this.student.group.rotation.y = faceYaw;
 
     if (snapCamera) {
       this.controls.minDistance = 6;
-      this.controls.maxDistance = 34;
+      this.controls.maxDistance = 36;
       const camPos = [spawnPos.x + 6.5, spawnY + 9.5, spawnPos.z + 11.5];
       const tgtPos = [spawnPos.x, spawnY + 1.0, spawnPos.z];
       this.flyTo(camPos, tgtPos, 0.85);
     }
 
     this._checkStudentRoomProximity();
+    this._checkStudentStairZone(true);
+  }
+
+  /**
+   * 玩家透過左右兩側樓梯上／落一層（嚴格限制：天台不可再上，地下不可再落！）
+   */
+  climbStairs(delta) {
+    if (!this.walkMode || !this.student || this.isClimbingStairs) return false;
+    const step = delta > 0 ? 1 : -1;
+    const curIdx = WALK_FLOOR_ORDER.indexOf(this.studentFloorId);
+    const nextIdx = curIdx + step;
+
+    if (nextIdx < 0) {
+      this.onToast('已經在地下（G/F），不可再落一層！');
+      return false;
+    }
+    if (nextIdx >= WALK_FLOOR_ORDER.length) {
+      this.onToast('已經到達天台（ROOF）最高層，不可再上一層！');
+      return false;
+    }
+
+    const nextFloorId = WALK_FLOOR_ORDER[nextIdx];
+    const side = this.studentStairZone || (this.student.group.position.x < 0 ? 'ST2' : 'ST1');
+    const targetZone = this._getStairZones(nextFloorId).find((z) => z.id === side) || this._getStairZones(nextFloorId)[0];
+
+    if (nextFloorId === 'ROOF' && !this.roofGroup) {
+      this.roofGroup = createDetailedRooftop(this.mainRoofY);
+      this.proceduralCampusGroup.add(this.roofGroup);
+    }
+
+    this.isClimbingStairs = true;
+    this.walkTarget = null;
+    const startPos = this.student.group.position.clone();
+    const endY = this._getFloorWalkY(nextFloorId);
+    const endX = targetZone.spawnX;
+    const endZ = targetZone.spawnZ;
+
+    // 同步切換目標樓層（不觸發 teleport，交由階梯攀爬動畫銜接）
+    this.studentFloorId = nextFloorId;
+    this.setFloor(nextFloorId, { animateCamera: false, skipWalkTeleport: true });
+
+    const startCam = this.camera.position.clone();
+    const startTgt = this.controls.target.clone();
+    const camOffset = startCam.clone().sub(startTgt);
+    const endTgt = new THREE.Vector3(endX, endY + 1.0, endZ);
+    const endCam = endTgt.clone().add(camOffset);
+
+    this.student.group.rotation.y = step > 0 ? Math.PI : 0;
+
+    this._runTween({
+      tag: 'student_climb',
+      duration: 0.58,
+      ease: easeInOutCubic,
+      onUpdate: (t) => {
+        // 模擬沿著梯級穩健上落之弧形軌跡與步態擺動
+        const stairBackZ = Math.sin(t * Math.PI) * -0.9;
+        this.student.group.position.set(
+          startPos.x + (endX - startPos.x) * t,
+          startPos.y + (endY - startPos.y) * t,
+          startPos.z + (endZ - startPos.z) * t + stairBackZ
+        );
+        this.studentWalkPhase += 0.34;
+        this.student.setWalkPhase(this.studentWalkPhase, 0.95);
+        this.camera.position.lerpVectors(startCam, endCam, t);
+        this.controls.target.lerpVectors(startTgt, endTgt, t);
+        this.controls.update();
+      },
+      onComplete: () => {
+        this.student.group.position.set(endX, endY, endZ);
+        this.student.group.rotation.y = targetZone.faceYaw;
+        this.isClimbingStairs = false;
+        this.onStudentFloorChange(nextFloorId);
+        this._checkStudentRoomProximity();
+        this._checkStudentStairZone(true);
+        const dirText = step > 0 ? '登上' : '步落';
+        this.onToast(`🪜 已沿${side === 'ST2' ? '西翼樓梯' : '東翼樓梯'}${dirText} ${WALK_FLOOR_LABELS[nextFloorId]}`);
+      },
+    });
+
+    return true;
+  }
+
+  /* ==========================================================================
+     2B. 真實物理 2D 防穿牆與樓板邊界碰撞引擎（Circle vs AABB + 平滑貼牆滑行）
+     ========================================================================== */
+  _getFloorColliders(floorId) {
+    if (this._floorColliderCache.has(floorId)) {
+      return this._floorColliderCache.get(floorId);
+    }
+
+    const walkable = [];
+    const obstacles = [];
+    const circles = [];
+
+    if (floorId === 'GF') {
+      // 地下全校園開放廣場、籃球場與室內地坪
+      walkable.push({ minX: -27.6, maxX: 21.8, minZ: -7.75, maxZ: 15.55 });
+
+      // 標誌性圓形灰石大樹花槽（平滑弧形防穿透！）
+      circles.push({ x: -1.6, z: 9.4, r: 2.82 });
+
+      // Store 實體建築核心與洗手間核心
+      obstacles.push({ minX: 6.24, maxX: 8.98, minZ: 1.54, maxZ: 6.26 });
+      obstacles.push({ minX: 14.68, maxX: 18.62, minZ: -8.1, maxZ: -2.02 });
+      // 分隔有蓋操場與正門大堂的實體結構牆（留出 z > 0.05 走廊通道！）
+      obstacles.push({ minX: 4.82, maxX: 5.18, minZ: -8.1, maxZ: -0.08 });
+      // 校舍北外牆與西外牆
+      obstacles.push({ minX: -12.5, maxX: 5.1, minZ: -8.25, maxZ: -7.85 });
+      obstacles.push({ minX: -12.52, maxX: -12.16, minZ: -8.1, maxZ: -2.15 });
+      obstacles.push({ minX: -15.16, maxX: -14.76, minZ: 1.4, maxZ: 6.3 });
+      // 前庭深墨綠圍欄（留出東側寬敞校門車道 x >= 8.85 進出！）
+      obstacles.push({ minX: -14.65, maxX: 6.28, minZ: 11.96, maxZ: 12.26 });
+      obstacles.push({ minX: 6.2, maxX: 7.2, minZ: 11.45, maxZ: 12.15 });
+      obstacles.push({ minX: 7.1, maxX: 8.0, minZ: 10.95, maxZ: 11.55 });
+      obstacles.push({ minX: 7.9, maxX: 8.82, minZ: 10.48, maxZ: 11.05 });
+      // 綠色候車亭玻璃背板與東側白色機房牆
+      obstacles.push({ minX: -10.9, maxX: -5.5, minZ: 14.08, maxZ: 14.42 });
+      obstacles.push({ minX: 18.8, maxX: 22.35, minZ: 7.05, maxZ: 7.48 });
+      // 左右樓梯間三面外牆（留出走廊入口面）
+      obstacles.push({ minX: -15.05, maxX: -12.32, minZ: -2.3, maxZ: -2.05 });
+      obstacles.push({ minX: -15.05, maxX: -14.8, minZ: -2.25, maxZ: 1.15 });
+      obstacles.push({ minX: 14.7, maxX: 18.45, minZ: -2.05, maxZ: -1.82 });
+      obstacles.push({ minX: 18.25, maxX: 18.55, minZ: -2.0, maxZ: 1.35 });
+    } else if (floorId === 'ROOF') {
+      // 天台可步行平臺（主樓天台、連廊、後翼天台）
+      walkable.push({ minX: -14.7, maxX: 8.72, minZ: 1.5, maxZ: 5.95 });
+      walkable.push({ minX: -12.25, maxX: 14.35, minZ: -0.15, maxZ: 1.72 });
+      walkable.push({ minX: 5.1, maxX: 14.35, minZ: -7.8, maxZ: 0.05 });
+
+      // ST 2 樓梯屋仔與東翼高層建築
+      obstacles.push({ minX: -15.0, maxX: -12.35, minZ: -2.3, maxZ: 1.68 });
+      obstacles.push({ minX: 14.25, maxX: 18.7, minZ: -4.5, maxZ: 7.4 });
+      // 4 組太陽能光電板陣列
+      [-10.4, -5.6, -0.8, 4.0].forEach((sx) => {
+        obstacles.push({ minX: sx - 1.58, maxX: sx + 1.58, minZ: 2.82, maxZ: 4.78 });
+      });
+      // 後翼 4 組分體冷氣機
+      obstacles.push({ minX: 6.72, maxX: 11.58, minZ: -3.54, maxZ: -2.86 });
+    } else {
+      // 1/F–6/F：嚴格限制於真實建築樓板與走廊範圍內，絕不會懸空走出大廈外！
+      walkable.push({ minX: -14.75, maxX: 8.8, minZ: 1.5, maxZ: 5.95 }); // 南主翼
+      walkable.push({ minX: -14.78, maxX: 18.28, minZ: -0.12, maxZ: 1.66 }); // 貫通主走廊
+      walkable.push({ minX: 5.1, maxX: 14.6, minZ: -7.85, maxZ: 0.08 }); // 北後翼
+      walkable.push({ minX: 8.85, maxX: 14.42, minZ: 1.48, maxZ: 4.2 }); // 東連廊平台
+      walkable.push({ minX: 12.42, maxX: 18.38, minZ: 1.5, maxZ: 7.05 }); // 東新翼＋走道
+      walkable.push({ minX: -14.78, maxX: -12.46, minZ: -2.05, maxZ: 1.55 }); // 西樓梯 ST2
+      walkable.push({ minX: 14.8, maxX: 18.28, minZ: -1.82, maxZ: 1.55 }); // 東樓梯 ST1
+
+      if (floorId === '1F') {
+        // 1/F 專屬大禮堂樓板（2/F 以上此區為挑空平台，嚴禁走出走廊欄杆！）
+        walkable.push({ minX: -12.15, maxX: 4.92, minZ: -7.85, maxZ: 0.12 });
+      }
+
+      // 實體承重核心：Store 房、東洗手間與南北分隔牆
+      obstacles.push({ minX: 6.24, maxX: 8.98, minZ: 1.58, maxZ: 6.24 });
+      obstacles.push({ minX: 14.68, maxX: 18.62, minZ: -8.1, maxZ: -2.02 });
+      obstacles.push({ minX: 4.86, maxX: 5.14, minZ: -8.1, maxZ: -0.05 });
+
+      // 左右樓梯間三面外牆
+      obstacles.push({ minX: -15.05, maxX: -12.32, minZ: -2.3, maxZ: -2.05 });
+      obstacles.push({ minX: -12.48, maxX: -12.26, minZ: -2.15, maxZ: -0.12 });
+      obstacles.push({ minX: 14.7, maxX: 18.45, minZ: -2.05, maxZ: -1.82 });
+      obstacles.push({ minX: 14.68, maxX: 14.88, minZ: -1.9, maxZ: -0.12 });
+    }
+
+    // 為該層所有封閉用室自動生成「實體隔間牆＋寬敞門口通道」物理碰撞盒！
+    const wallT = 0.14;
+    const floorRooms = this.campusData.rooms.filter((r) => r.floorId === floorId);
+    for (const room of floorRooms) {
+      if (room.id === 'gf-covered-playground' || room.id === 'gf-main-entrance') continue;
+      const { x, z, w, d } = room.bounds;
+      const isEastAnnex = x > 14.0 && z > 1.8;
+
+      if (isEastAnnex) {
+        // 東新翼用室：北牆封閉，西牆留出寬敞 2.1 單位門口
+        obstacles.push({
+          minX: x - w / 2,
+          maxX: x + w / 2,
+          minZ: z - d / 2 - wallT / 2,
+          maxZ: z - d / 2 + wallT / 2,
+        });
+        const doorGap = 2.1;
+        const pierD = Math.max(0.35, (d - 0.24 - doorGap) / 2);
+        const wx = x - w / 2 + 0.08;
+        obstacles.push({
+          minX: wx - wallT / 2,
+          maxX: wx + wallT / 2,
+          minZ: z - d / 2,
+          maxZ: z - d / 2 + pierD,
+        });
+        obstacles.push({
+          minX: wx - wallT / 2,
+          maxX: wx + wallT / 2,
+          minZ: z + d / 2 - pierD,
+          maxZ: z + d / 2,
+        });
+      } else {
+        // 左右實心隔間牆（嚴禁橫向穿牆進出隔壁課室！）
+        const lx = x - w / 2 + 0.08;
+        const rx = x + w / 2 - 0.08;
+        obstacles.push({
+          minX: lx - wallT / 2,
+          maxX: lx + wallT / 2,
+          minZ: z - d / 2 + 0.06,
+          maxZ: z + d / 2 - 0.06,
+        });
+        obstacles.push({
+          minX: rx - wallT / 2,
+          maxX: rx + wallT / 2,
+          minZ: z - d / 2 + 0.06,
+          maxZ: z + d / 2 - 0.06,
+        });
+
+        // 朝走廊一側之門柱短牆（中間保留 2.0 單位寬門洞供自然進出）
+        const doorZ = z > 1.0 ? z - d / 2 + 0.08 : z + d / 2 - 0.08;
+        const doorGap = room.id === '1f-hall' ? 3.2 : 2.0;
+        const pierW = (w - 0.22 - doorGap) / 2;
+        if (pierW > 0.32) {
+          obstacles.push({
+            minX: x - w / 2 + 0.06,
+            maxX: x - doorGap / 2,
+            minZ: doorZ - wallT / 2,
+            maxZ: doorZ + wallT / 2,
+          });
+          obstacles.push({
+            minX: x + doorGap / 2,
+            maxX: x + w / 2 - 0.06,
+            minZ: doorZ - wallT / 2,
+            maxZ: doorZ + wallT / 2,
+          });
+        }
+      }
+    }
+
+    const result = { walkable, obstacles, circles };
+    this._floorColliderCache.set(floorId, result);
+    return result;
+  }
+
+  _isInsideWalkable(x, z, walkable) {
+    for (const r of walkable) {
+      if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _resolveCircleObstacles(x, z, radius, obstacles, circles) {
+    let rx = x;
+    let rz = z;
+    // 1. Circle vs AABB（最短分離軸推離，確保貼牆流暢滑行）
+    for (const box of obstacles) {
+      const closestX = Math.max(box.minX, Math.min(rx, box.maxX));
+      const closestZ = Math.max(box.minZ, Math.min(rz, box.maxZ));
+      const dx = rx - closestX;
+      const dz = rz - closestZ;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < radius * radius) {
+        if (distSq > 0.000001) {
+          const dist = Math.sqrt(distSq);
+          const overlap = radius - dist;
+          rx += (dx / dist) * overlap;
+          rz += (dz / dist) * overlap;
+        } else {
+          // 圓心若極端陷入盒內，推向最近邊界
+          const penLeft = Math.abs(rx - box.minX);
+          const penRight = Math.abs(box.maxX - rx);
+          const penTop = Math.abs(rz - box.minZ);
+          const penBot = Math.abs(box.maxZ - rz);
+          const minPen = Math.min(penLeft, penRight, penTop, penBot);
+          if (minPen === penLeft) rx = box.minX - radius;
+          else if (minPen === penRight) rx = box.maxX + radius;
+          else if (minPen === penTop) rz = box.minZ - radius;
+          else rz = box.maxZ + radius;
+        }
+      }
+    }
+    // 2. Circle vs Circle（圓形大樹花槽平滑繞行）
+    for (const c of circles) {
+      const dx = rx - c.x;
+      const dz = rz - c.z;
+      const minD = c.r + radius;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minD * minD && distSq > 0.000001) {
+        const dist = Math.sqrt(distSq);
+        rx = c.x + (dx / dist) * minD;
+        rz = c.z + (dz / dist) * minD;
+      }
+    }
+    return { x: rx, z: rz };
+  }
+
+  _resolveStudentMovement(prevX, prevZ, deltaX, deltaZ) {
+    const { walkable, obstacles, circles } = this._getFloorColliders(this.studentFloorId);
+    const radius = 0.32;
+    const totalDist = Math.hypot(deltaX, deltaZ);
+    const steps = Math.max(1, Math.ceil(totalDist / 0.16)); // 子步進防高速穿薄牆
+    const sx = deltaX / steps;
+    const sz = deltaZ / steps;
+
+    let curX = prevX;
+    let curZ = prevZ;
+
+    for (let i = 0; i < steps; i++) {
+      // 分軸解算：先 X 後 Z，遇到斜牆自然貼牆滑行不卡頓！
+      const tryX = this._resolveCircleObstacles(curX + sx, curZ, radius, obstacles, circles);
+      if (this._isInsideWalkable(tryX.x, tryX.z, walkable)) {
+        curX = tryX.x;
+        curZ = tryX.z;
+      }
+
+      const tryZ = this._resolveCircleObstacles(curX, curZ + sz, radius, obstacles, circles);
+      if (this._isInsideWalkable(tryZ.x, tryZ.z, walkable)) {
+        curX = tryZ.x;
+        curZ = tryZ.z;
+      }
+    }
+
+    return { x: curX, z: curZ };
   }
 
   _updateBoyStudent(dt, elapsed) {
     if (!this.student) return;
+    if (this.isClimbingStairs) return;
 
     if (!this.walkMode) {
       // 非漫遊模式時，男學生在廣場親切待機微動
@@ -854,6 +1361,7 @@ export class CampusSceneManager {
     let speedRatio = 0;
 
     if (inputMag > 0.08) {
+      this._walkStuckTime = 0;
       // 以鏡頭水平面向為基準計算移動方向（直覺好操作！）
       this.camera.getWorldDirection(this._camFwd);
       this._camFwd.y = 0;
@@ -871,18 +1379,24 @@ export class CampusSceneManager {
         .addScaledVector(this._camFwd, -ny)
         .normalize();
 
-      const moveSpeed = 6.2 * clampedMag * dt;
+      const moveSpeed = 5.8 * clampedMag * dt;
       const prevX = pos.x;
       const prevZ = pos.z;
 
-      pos.x += this._moveVec.x * moveSpeed;
-      pos.z += this._moveVec.z * moveSpeed;
-      this._clampStudentPosition(pos);
+      const resolved = this._resolveStudentMovement(
+        prevX,
+        prevZ,
+        this._moveVec.x * moveSpeed,
+        this._moveVec.z * moveSpeed
+      );
+      pos.x = resolved.x;
+      pos.z = resolved.z;
 
       const dx = pos.x - prevX;
       const dz = pos.z - prevZ;
+      const actualDist = Math.hypot(dx, dz);
 
-      // 平滑轉向行進方向
+      // 平滑轉向行進方向（即使貼牆仍面向意圖方向）
       const targetYaw = Math.atan2(this._moveVec.x, this._moveVec.z);
       this._lerpAngleY(this.student.group, targetYaw, Math.min(1, dt * 12));
 
@@ -892,54 +1406,62 @@ export class CampusSceneManager {
       this.controls.target.x += dx;
       this.controls.target.z += dz;
 
-      speedRatio = clampedMag;
-      this.studentWalkPhase += dt * 11.5 * clampedMag;
+      // 依實際物理位移比例驅動擬真步行週期（被牆擋住時腳步自然停下，絕不原地滑步！）
+      const actualRatio = moveSpeed > 0.0001 ? Math.min(1, actualDist / moveSpeed) : 0;
+      speedRatio = clampedMag * actualRatio;
+      this.studentWalkPhase += dt * 11.2 * speedRatio;
     } else if (this.walkTarget) {
-      // 點地自動行走至目標點
+      // 點地自動行走至目標點（自動貼牆滑行，遇實牆阻擋即安全停步）
       const dxT = this.walkTarget.x - pos.x;
       const dzT = this.walkTarget.z - pos.z;
       const dist = Math.hypot(dxT, dzT);
       if (dist < 0.3) {
         this.walkTarget = null;
+        this._walkStuckTime = 0;
       } else {
-        const step = Math.min(dist, 6.0 * dt);
+        const step = Math.min(dist, 5.6 * dt);
         const mx = (dxT / dist) * step;
         const mz = (dzT / dist) * step;
         const prevX = pos.x;
         const prevZ = pos.z;
-        pos.x += mx;
-        pos.z += mz;
-        this._clampStudentPosition(pos);
+
+        const resolved = this._resolveStudentMovement(prevX, prevZ, mx, mz);
+        pos.x = resolved.x;
+        pos.z = resolved.z;
+
         const adx = pos.x - prevX;
         const adz = pos.z - prevZ;
+        const moved = Math.hypot(adx, adz);
+
+        if (moved < step * 0.14) {
+          this._walkStuckTime += dt;
+          if (this._walkStuckTime > 0.22) {
+            this.walkTarget = null;
+            this._walkStuckTime = 0;
+          }
+        } else {
+          this._walkStuckTime = 0;
+        }
+
         this.camera.position.x += adx;
         this.camera.position.z += adz;
         this.controls.target.x += adx;
         this.controls.target.z += adz;
         this._lerpAngleY(this.student.group, Math.atan2(mx, mz), Math.min(1, dt * 12));
-        speedRatio = 0.9;
-        this.studentWalkPhase += dt * 10.5;
+        speedRatio = step > 0.0001 ? Math.min(0.95, moved / step) : 0;
+        this.studentWalkPhase += dt * 10.6 * speedRatio;
       }
     }
 
-    this.student.setWalkPhase(speedRatio > 0 ? this.studentWalkPhase : elapsed * 2.4, speedRatio);
+    this.student.setWalkPhase(speedRatio > 0.03 ? this.studentWalkPhase : elapsed * 2.4, speedRatio);
     if (this.student.guideRing.visible) {
       const s = 1 + Math.sin(elapsed * 4.0) * 0.08;
       this.student.guideRing.scale.set(s, s, 1);
     }
 
-    // 偵測男學生是否走進任何用室
+    // 即時偵測男學生所在用室與左右樓梯上落區
     this._checkStudentRoomProximity();
-  }
-
-  _clampStudentPosition(pos) {
-    if (this.studentFloorId === 'GF') {
-      pos.x = Math.max(-28.0, Math.min(21.5, pos.x));
-      pos.z = Math.max(-7.5, Math.min(13.8, pos.z));
-    } else {
-      pos.x = Math.max(-14.6, Math.min(18.1, pos.x));
-      pos.z = Math.max(-7.6, Math.min(6.9, pos.z));
-    }
+    this._checkStudentStairZone(false);
   }
 
   _lerpAngleY(obj, target, alpha) {
@@ -951,6 +1473,14 @@ export class CampusSceneManager {
 
   _checkStudentRoomProximity() {
     if (!this.walkMode || !this.student) return;
+    if (this.studentFloorId === 'ROOF') {
+      if (this.studentRoomId !== null) {
+        this.studentRoomId = null;
+        this.onStudentRoomChange(null);
+      }
+      return;
+    }
+
     const sx = this.student.group.position.x;
     const sz = this.student.group.position.z;
 
@@ -959,10 +1489,10 @@ export class CampusSceneManager {
       if (room.floorId !== this.studentFloorId) continue;
       const { x, z, w, d } = room.bounds;
       if (
-        sx >= x - w / 2 - 0.15 &&
-        sx <= x + w / 2 + 0.15 &&
-        sz >= z - d / 2 - 0.15 &&
-        sz <= z + d / 2 + 0.15
+        sx >= x - w / 2 - 0.1 &&
+        sx <= x + w / 2 + 0.1 &&
+        sz >= z - d / 2 - 0.1 &&
+        sz <= z + d / 2 + 0.1
       ) {
         foundRoom = room;
         break;
@@ -974,6 +1504,49 @@ export class CampusSceneManager {
       this.studentRoomId = foundId;
       this.onStudentRoomChange(foundRoom);
     }
+  }
+
+  _checkStudentStairZone(forceEmit = false) {
+    if (!this.walkMode || !this.student) return;
+    const sx = this.student.group.position.x;
+    const sz = this.student.group.position.z;
+    const zones = this._getStairZones(this.studentFloorId);
+
+    let activeZone = null;
+    for (const z of zones) {
+      if (sx >= z.minX && sx <= z.maxX && sz >= z.minZ && sz <= z.maxZ) {
+        activeZone = z;
+        break;
+      }
+    }
+
+    const zoneKey = activeZone ? `${this.studentFloorId}:${activeZone.id}` : null;
+    this.studentStairZone = activeZone ? activeZone.id : null;
+
+    if (!forceEmit && zoneKey === this._lastStairKey) return;
+    this._lastStairKey = zoneKey;
+
+    if (!activeZone) {
+      this.onStudentStairChange(null);
+      return;
+    }
+
+    const curIdx = WALK_FLOOR_ORDER.indexOf(this.studentFloorId);
+    const upFloorId = curIdx < WALK_FLOOR_ORDER.length - 1 ? WALK_FLOOR_ORDER[curIdx + 1] : null;
+    const downFloorId = curIdx > 0 ? WALK_FLOOR_ORDER[curIdx - 1] : null;
+
+    this.onStudentStairChange({
+      side: activeZone.id,
+      label: activeZone.label,
+      floorId: this.studentFloorId,
+      floorLabel: WALK_FLOOR_LABELS[this.studentFloorId],
+      canGoUp: Boolean(upFloorId),
+      canGoDown: Boolean(downFloorId),
+      upFloorId,
+      downFloorId,
+      upLabel: upFloorId ? WALK_FLOOR_LABELS[upFloorId] : '已達天台最高層',
+      downLabel: downFloorId ? WALK_FLOOR_LABELS[downFloorId] : '已達地下最底層',
+    });
   }
 
   /* ==========================================================================
@@ -1051,16 +1624,17 @@ export class CampusSceneManager {
   }
 
   /* ==========================================================================
-     4. 樓層切換與分層透視動畫（含按需懶加載家具 + 結束後刷新靜態陰影）
+     4. 樓層切換與分層透視動畫（支援 G/F–6/F、天台 ROOF 與靜態陰影刷新）
      ========================================================================== */
-  setFloor(floorId, { animateCamera = true } = {}) {
+  setFloor(floorId, { animateCamera = true, skipWalkTeleport = false } = {}) {
     this.activeFloorId = floorId;
     const floorCfg = this.campusData.floors.find((f) => f.id === floorId) || this.campusData.floors[0];
     const isOverview = floorId === 'ALL';
-    const targetLevel = isOverview ? 99 : FLOOR_ORDER.indexOf(floorId);
+    const isRoof = floorId === 'ROOF';
+    const targetLevel = isOverview || isRoof ? 99 : FLOOR_ORDER.indexOf(floorId);
 
     // 首次檢視目標樓層時即時建立其超高細節室內家具（Lazy Interior Building）
-    if (!isOverview) {
+    if (!isOverview && !isRoof) {
       this.ensureFloorInterior(floorId);
     }
 
@@ -1073,7 +1647,7 @@ export class CampusSceneManager {
     };
 
     this.floorGroups.forEach(({ group, baseY, levelIndex }, fid) => {
-      const shouldHide = !isOverview && levelIndex > targetLevel;
+      const shouldHide = !isOverview && !isRoof && levelIndex > targetLevel;
       const startY = group.position.y;
       const endY = shouldHide ? baseY + 15 : baseY;
       if (!shouldHide) group.visible = true;
@@ -1094,7 +1668,7 @@ export class CampusSceneManager {
 
     if (this.hallFlatRoofGroup) {
       const flatBaseY = this.hallFlatRoofGroup.userData.baseY;
-      const hideFlatRoof = !isOverview && targetLevel < 2;
+      const hideFlatRoof = !isOverview && !isRoof && targetLevel < 2;
       const startY = this.hallFlatRoofGroup.position.y;
       const endY = hideFlatRoof ? flatBaseY + 15 : flatBaseY;
       if (!hideFlatRoof) this.hallFlatRoofGroup.visible = true;
@@ -1114,7 +1688,7 @@ export class CampusSceneManager {
 
     if (this.roofGroup) {
       const roofBaseY = this.roofGroup.userData.baseY;
-      const hideRoof = !isOverview;
+      const hideRoof = !isOverview && !isRoof;
       const startY = this.roofGroup.position.y;
       const endY = hideRoof ? roofBaseY + 15 : roofBaseY;
       if (!hideRoof) this.roofGroup.visible = true;
@@ -1133,11 +1707,11 @@ export class CampusSceneManager {
     }
 
     if (this.facadeSignGroup) {
-      this.facadeSignGroup.visible = isOverview;
+      this.facadeSignGroup.visible = isOverview || isRoof;
     }
 
-    // 若處於男學生漫遊模式並切換樓層，同步讓男學生乘電梯到該層繼續探索！
-    if (this.walkMode && !isOverview && floorId !== this.studentFloorId) {
+    // 若處於男學生漫遊模式並經由樓層面板切換樓層，同步讓男學生到達該層繼續探索！
+    if (this.walkMode && !skipWalkTeleport && !isOverview && floorId !== this.studentFloorId) {
       this.teleportStudentToFloor(floorId, { snapCamera: animateCamera });
       return;
     }
@@ -1222,7 +1796,7 @@ export class CampusSceneManager {
   }
 
   /* ==========================================================================
-     5. 防誤觸點擊判定（< 5px）與漫遊點地移動＋鍵盤控制
+     5. 防誤觸點擊判定（< 5px）與漫遊點地移動＋鍵盤控制（WASD + E 上樓 / Q 落樓）
      ========================================================================== */
   _bindEvents() {
     const dom = this.renderer.domElement;
@@ -1246,6 +1820,7 @@ export class CampusSceneManager {
         const pt = this._raycastWalkFloor(e.clientX, e.clientY);
         if (pt) {
           this.walkTarget = { x: pt.x, z: pt.z };
+          this._walkStuckTime = 0;
           return;
         }
       }
@@ -1266,7 +1841,7 @@ export class CampusSceneManager {
       }
     });
 
-    // 桌面鍵盤 WASD / 方向鍵控制男學生走動
+    // 桌面鍵盤 WASD / 方向鍵移動，位於樓梯區按 E 上一層 / Q 落一層
     const setKey = (code, pressed) => {
       if (code === 'KeyW' || code === 'ArrowUp') this.studentKeys.up = pressed;
       if (code === 'KeyS' || code === 'ArrowDown') this.studentKeys.down = pressed;
@@ -1279,6 +1854,10 @@ export class CampusSceneManager {
       if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         setKey(e.code, true);
+      } else if (e.code === 'KeyE' && this.studentStairZone) {
+        this.climbStairs(1);
+      } else if (e.code === 'KeyQ' && this.studentStairZone) {
+        this.climbStairs(-1);
       }
     });
     window.addEventListener('keyup', (e) => setKey(e.code, false));
@@ -1292,8 +1871,7 @@ export class CampusSceneManager {
     this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointerNDC, this.camera);
 
-    const floorInfo = this.floorGroups.get(this.studentFloorId);
-    const y = floorInfo ? floorInfo.baseY + 0.2 : 0.2;
+    const y = this._getFloorWalkY(this.studentFloorId);
     this._walkPlane.constant = -y;
     const hit = new THREE.Vector3();
     return this.raycaster.ray.intersectPlane(this._walkPlane, hit) ? hit : null;

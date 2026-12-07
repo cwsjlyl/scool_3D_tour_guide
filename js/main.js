@@ -36,6 +36,9 @@ async function bootstrap() {
       onJoystickMove: (dx, dy) => {
         if (appState.sceneManager) appState.sceneManager.setJoystickInput(dx, dy);
       },
+      onClimbStairs: (delta) => {
+        if (appState.sceneManager) appState.sceneManager.climbStairs(delta);
+      },
     });
     appState.ui = ui;
 
@@ -51,7 +54,10 @@ async function bootstrap() {
       onRoomSelect: (roomId) => handleSelectRoom(roomId),
       onProgress: (pct, text) => ui.updateLoading(pct, text),
       onStudentRoomChange: (room) => ui.setStudentNearbyRoom(room),
-      // 【極速首屏】Phase 1 完成立即隱藏 Loading 並開放互動，絕不加入人為等待！
+      onStudentStairChange: (stairInfo) => ui.setStudentStairZone(stairInfo),
+      onStudentFloorChange: (floorId) => handleStudentFloorChanged(floorId),
+      onToast: (msg) => ui.showToast(msg),
+      // 【極速首屏】Phase 1 完成立即隱藏 Loading 並直接進入 3D 互動，不顯示開屏簡介彈窗！
       onPhase1Ready: (manager) => {
         appState.sceneManager = manager;
         ui.hideLoading();
@@ -61,11 +67,11 @@ async function bootstrap() {
         } else {
           ui.setActiveFloor('ALL');
           manager.playIntroAnimation();
-          setTimeout(() => ui.maybeShowOnboarding(), 1400);
         }
       },
     });
     appState.sceneManager = sceneManager;
+    window.__CWSJ_APP__ = appState;
 
     // ------------------------------------------------------------------------
     // 【日後替換 Blender 烘焙 `.glb` 校舍模型範例】
@@ -83,7 +89,7 @@ async function bootstrap() {
 }
 
 /* ==========================================================================
-   核心互動狀態協調（鳥瞰導覽 + 男學生漫遊模式）
+   核心互動狀態協調（鳥瞰導覽 + 男學生漫遊＋樓梯上落模式）
    ========================================================================== */
 function handleToggleWalkMode() {
   appState.isWalkMode = !appState.isWalkMode;
@@ -97,11 +103,24 @@ function handleToggleWalkMode() {
     appState.ui.setActiveFloor(targetFloor);
     appState.sceneManager?.setWalkMode(true);
     updateUrlHash(targetFloor, null);
-    appState.ui.showToast('🎒 已化身彩雲小同學！用搖桿、點地或 WASD 探索校園');
+    appState.ui.showToast('🎒 已化身彩雲小同學！用搖桿、點地或 WASD 探索，左右樓梯可上落樓層');
   } else {
     appState.sceneManager?.setWalkMode(false);
+    if (appState.activeFloorId === 'ROOF') {
+      appState.activeFloorId = 'ALL';
+      appState.ui.setActiveFloor('ALL');
+      appState.sceneManager?.setFloor('ALL', { animateCamera: true });
+    }
     appState.ui.showToast('已返回自由鳥瞰視角');
   }
+}
+
+function handleStudentFloorChanged(floorId) {
+  appState.activeFloorId = floorId;
+  appState.selectedRoomId = null;
+  appState.ui.setActiveFloor(floorId);
+  appState.ui.hideRoomDetail();
+  updateUrlHash(floorId === 'ROOF' ? '6F' : floorId, null);
 }
 
 function handleSelectFloor(floorId, { syncHash = true } = {}) {
@@ -187,6 +206,16 @@ function bindLifecycleEvents() {
   window.addEventListener('hashchange', () => {
     if (appState.isUpdatingHash) return;
     applyHashState(parseHashState());
+  });
+  // 桌面快捷鍵：M 切換柔和背景音樂、R 重設全景視角
+  window.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === 'KeyM') {
+      appState.ui?.toggleBgm();
+    } else if (e.code === 'KeyR' && !appState.isWalkMode) {
+      handleResetView();
+    }
   });
 }
 

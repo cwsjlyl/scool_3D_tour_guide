@@ -160,7 +160,7 @@
     <span id="floor-info-text" class="floor-info-text">瀏覽彩雲聖若瑟小學七層主校舍與戶外設施</span>
   </div>
 
-  <!-- 5B. 【學生漫遊模式 HUD】iPad 虛擬搖桿 + 自動感應進入用室快捷提示條 -->
+  <!-- 5B. 【學生漫遊模式 HUD】iPad 虛擬搖桿 + 樓梯上落互動面板 + 所在用室快捷提示條 -->
   <div id="walk-hud" class="walk-hud hidden">
     <!-- 左下角：iPad / 觸控螢幕雙指友善虛擬搖桿 -->
     <div id="walk-joystick-zone" class="walk-joystick-zone safe-bottom" aria-label="男學生移動搖桿">
@@ -173,7 +173,32 @@
           <img src="assets/photos/student-avatar.webp" alt="" class="joy-knob-img" />
         </div>
       </div>
-      <div class="walk-hint-chip">拖曳搖桿・點地行走・WASD</div>
+      <div class="walk-hint-chip">搖桿・點地行走・左右樓梯上落</div>
+    </div>
+
+    <!-- 右下／中上：漫遊目前樓層提示徽章 -->
+    <div id="walk-floor-pill" class="walk-floor-pill glass-panel">
+      <span class="walk-floor-dot"></span>
+      <span id="walk-floor-text">目前樓層：G/F 地下・可往左右樓梯上落</span>
+    </div>
+
+    <!-- 左右樓梯上落互動卡片（走到每層左右紅圈樓梯自動浮現，支援天台／地下邊界鎖定） -->
+    <div id="walk-stair-banner" class="walk-stair-banner glass-panel-strong hidden" role="region" aria-label="樓梯上落控制">
+      <div class="walk-stair-header">
+        <span class="walk-stair-badge">🪜 樓梯間</span>
+        <strong id="walk-stair-title" class="walk-stair-title">西翼樓梯 (ST 2)</strong>
+        <span id="walk-stair-floor" class="walk-stair-floor">G/F 地下</span>
+      </div>
+      <div class="walk-stair-actions">
+        <button id="btn-stair-up" type="button" class="walk-stair-btn up">
+          <span>⬆️ 上一層</span>
+          <small id="btn-stair-up-label">1/F 一樓</small>
+        </button>
+        <button id="btn-stair-down" type="button" class="walk-stair-btn down">
+          <span>⬇️ 落一層</span>
+          <small id="btn-stair-down-label">已達地下最底層</small>
+        </button>
+      </div>
     </div>
 
     <!-- 中下角：自動偵測男學生所在用室提示卡片 -->

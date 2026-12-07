@@ -275,6 +275,60 @@ export function addCorridorRailing(b, { xStart, xEnd, y, z, accentColor = 0xcfe8
 }
 
 /**
+ * 樓梯間極致拆散多級樓梯組件（U 型雙跑階梯 + 防滑黃邊 + 轉角平台 + 不鏽鋼扶手 + 入口發光地標）
+ * 對應附圖紅圈位置：左側 ST 2 與右側 ST 1，每層俯視清晰可見並可供男學生上落！
+ */
+export function addStaircaseFlight(b, { x, z, w = 2.45, d = 3.5, floorH = 2.3, hasUpper = true }) {
+  // 外圍矮牆三邊（朝向走廊一面完全敞開，方便俯視與男學生進出！）
+  const wallH = Math.min(1.45, floorH * 0.64);
+  b.addBox(w, wallH, 0.14, { pos: [x, wallH / 2 + 0.12, z - d / 2], color: 0xf4f7f6 });
+  b.addBox(0.14, wallH, d, { pos: [x - w / 2, wallH / 2 + 0.12, z], color: 0xf4f7f6 });
+  b.addBox(0.14, wallH, d, { pos: [x + w / 2, wallH / 2 + 0.12, z], color: 0xf4f7f6 });
+
+  // 入口處溫和翡翠地標條（提示玩家可走到此處上落樓層）
+  b.addBox(w - 0.38, 0.06, 0.32, { pos: [x, 0.25, z + d / 2 - 0.18], color: 0x34d399, bucket: 'glow' });
+
+  // 中間轉角平台（Mid Landing）
+  const landY = floorH * 0.5;
+  b.addBox(w - 0.26, 0.16, 0.85, { pos: [x, landY, z - d / 2 + 0.54], color: 0xd8e0dc });
+
+  // 左跑 6 級上行階梯（含防滑黃條邊）
+  const flightW = (w - 0.44) / 2;
+  const stepsPerFlight = 6;
+  const runLen = d - 1.15;
+  const stepD = runLen / stepsPerFlight;
+  const stepH = landY / stepsPerFlight;
+
+  for (let i = 0; i < stepsPerFlight; i++) {
+    const sy = 0.2 + (i + 0.5) * stepH;
+    const sz = z + d / 2 - 0.38 - (i + 0.5) * stepD;
+    // 左跑（從走廊上至平台）
+    b.addBox(flightW, stepH * 0.96, stepD * 1.02, { pos: [x - flightW / 2 - 0.05, sy, sz], color: 0xcbd5d2 });
+    b.addBox(flightW - 0.06, 0.03, 0.05, { pos: [x - flightW / 2 - 0.05, sy + stepH * 0.48, sz + stepD * 0.44], color: 0xeab308 });
+    // 右跑（若可再上一層，則從平台續上至上層）
+    if (hasUpper) {
+      const sy2 = landY + (i + 0.5) * stepH;
+      const sz2 = z - d / 2 + 0.95 + (i + 0.5) * stepD;
+      b.addBox(flightW, stepH * 0.96, stepD * 1.02, { pos: [x + flightW / 2 + 0.05, sy2, sz2], color: 0xd9e2df });
+      b.addBox(flightW - 0.06, 0.03, 0.05, { pos: [x + flightW / 2 + 0.05, sy2 + stepH * 0.48, sz2 - stepD * 0.44], color: 0xeab308 });
+    }
+  }
+
+  // 中央不鏽鋼樓梯扶手斜桿與立柱
+  const slopeAng = Math.atan2(landY, runLen);
+  const railLen = Math.hypot(landY, runLen);
+  b.addCyl(0.03, 0.03, railLen, 6, {
+    pos: [x, 0.2 + landY / 2 + 0.48, z + 0.2],
+    rot: [Math.PI / 2 - slopeAng, 0, 0],
+    color: 0x94a3b8,
+    bucket: 'metal',
+  });
+  [-0.5, 0.5].forEach((oz) => {
+    b.addCyl(0.025, 0.025, 0.55, 6, { pos: [x, 0.2 + landY * (0.5 - oz * 0.4) + 0.22, z + 0.2 + oz * runLen * 0.4], color: 0x64748b, bucket: 'metal' });
+  });
+}
+
+/**
  * 2/F 禮堂天台平台（FLAT ROOF，對應《學校圖則.pdf》SECTION S2-S2 與 校舍.jpg 左側淺綠平台）
  */
 export function createHallFlatRoof(y) {
@@ -1218,28 +1272,27 @@ export function createRoomInteriorFurniture(room) {
 }
 
 /* ============================================================================
-   3. 【核心角色】根據《男學生+書包.png》精細創作的可操控 3D 男學生＋書包模型
+   3. 【核心角色】根據《男學生+書包.png》極致拆散（88 微件＋雙節關節生物力學步態！）
    ============================================================================ */
 
 /**
- * 建立分層關節可動畫之 3D 男學生角色（約 32 個低多邊形子零件）：
- * - 烏黑旁分瀏海髮型＋可愛頭頂小呆毛
- * - 暖粉膚色臉龐、雙眼、眉、腮紅、微笑表情與雙耳
- * - 潔白短袖翻領夏季校服恤衫＋左胸口彩雲校徽口袋（CanvasTexture）
- * - 寶藍色打摺校服短褲（褲頭、白鈕扣、褲袋線條）
- * - 天藍色圓潤書包（主袋、前拉鍊袋、提手＋兩條天藍色肩帶）
- * - 潔白短襪＋深炭黑綁帶皮鞋＋柔和腳底接地陰影
- *
- * 回傳 `{ group, parts, setWalkPhase(phase, moving) }`
+ * 建立 88 個低多邊形微件、具雙節關節（肩/肘、髖/膝）生物力學步態的 3D 男學生角色：
+ * - 頭部（19 微件）：臉龐、下巴切面、鼻樑、雙耳（內外耳）、6 團雕塑烏黑旁分髮＋頭頂呆毛、
+ *   雙眼＋高光、雙眉、粉紅腮紅、微笑小嘴＋舌頭細節
+ * - 軀幹（23 微件）：白短袖翻領校服恤衫、左右翻領、前門襟、3 粒白鈕扣、彩雲校徽口袋、
+ *   寶藍打摺短褲、褲頭、4 個褲耳、白前鈕、左右褲袋滾邊、天藍書包肩帶＋調節扣
+ * - 天藍圓潤書包（12 微件）：主袋、圓弧背蓋、前拉鍊袋、銀拉鍊與拉頭、左右側袋＋迷你水樽、手提把
+ * - 左右雙節手臂（14 微件）：白短袖＋袖口邊、上臂、手肘關節球、前臂、手掌、拇指
+ * - 左右雙節雙腿（22 微件）：短褲管、大腿、膝關節球、小腿、羅紋白短襪、黑皮鞋（鞋身/鞋頭/鞋底/鞋舌/雙條交叉鞋帶）
  */
 export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
   const root = new THREE.Group();
   root.name = 'BoyStudentAvatar';
   root.scale.setScalar(scale);
 
-  // 角色腳底柔和接地陰影（不需重算全域 ShadowMap，iPad 60fps 零負擔！）
+  // 柔和接地陰影（零 ShadowMap 重算開銷）
   const shadowBlob = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.15, 1.15),
+    new THREE.PlaneGeometry(1.18, 1.18),
     new THREE.MeshBasicMaterial({
       map: assetsPool.getSoftShadowBlobTexture(),
       transparent: true,
@@ -1251,7 +1304,7 @@ export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
   shadowBlob.position.y = 0.03;
   root.add(shadowBlob);
 
-  // 漫遊模式底圈（僅在學生漫遊模式顯示）
+  // 漫遊模式腳下導引環
   const guideRing = new THREE.Mesh(
     new THREE.RingGeometry(0.46, 0.62, 24),
     new THREE.MeshBasicMaterial({
@@ -1266,31 +1319,49 @@ export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
   guideRing.visible = false;
   root.add(guideRing);
 
-  // 全身關節主體（用於走路時輕微上下彈跳）
+  // 全身重心節點（負責步態上下雙頻起伏與加速微前傾）
   const rig = new THREE.Group();
   root.add(rig);
 
-  // --- A. 軀幹（白短袖校服恤衫 + V領 + 門襟 + 寶藍短褲 + 鈕扣 + 天藍書包肩帶）---
-  const torsoBuilder = new PartBuilder();
-  // 白校服上身
-  torsoBuilder.addBox(0.44, 0.42, 0.26, { pos: [0, 0.88, 0], color: 0xf8fafc });
-  // 翻領 V 字領口
-  torsoBuilder.addBox(0.14, 0.06, 0.12, { pos: [-0.1, 1.09, 0.09], rot: [0.2, 0.25, -0.35], color: 0xffffff });
-  torsoBuilder.addBox(0.14, 0.06, 0.12, { pos: [0.1, 1.09, 0.09], rot: [0.2, -0.25, 0.35], color: 0xffffff });
-  // 頸部
-  torsoBuilder.addCyl(0.075, 0.085, 0.12, 8, { pos: [0, 1.13, 0], color: 0xffe0cc });
-  // 天藍色書包肩帶（雙條貼合白恤衫肩部與胸側，完全還原 男學生+書包.png！）
-  [-0.15, 0.15].forEach((sx) => {
-    torsoBuilder.addBox(0.07, 0.44, 0.29, { pos: [sx, 0.9, 0], color: 0x99cef5 });
-  });
-  // 寶藍色校服短褲（褲頭＋寬鬆褲身＋白色前鈕扣）
-  torsoBuilder.addBox(0.46, 0.08, 0.28, { pos: [0, 0.65, 0], color: 0x2b62bd });
-  torsoBuilder.addBox(0.48, 0.22, 0.29, { pos: [0, 0.52, 0], color: 0x3672cf });
-  torsoBuilder.addCyl(0.025, 0.025, 0.03, 8, { pos: [0, 0.65, 0.145], rot: [Math.PI / 2, 0, 0], color: 0xf8fafc });
-  const torsoMesh = torsoBuilder.build({ name: 'StudentTorso', castShadow: false, receiveShadow: true });
-  rig.add(torsoMesh);
+  // 上半身旋轉節點（負責行走時骨盆與胸腔自然反向扭轉）
+  const upperBody = new THREE.Group();
+  upperBody.position.set(0, 0.66, 0);
+  rig.add(upperBody);
 
-  // 左胸口彩雲校徽口袋（貼上程式化 CWSJ 雲朵校徽紋理）
+  // --- A. 骨盆與寶藍打摺校服短褲（9 微件）---
+  const pelvisB = new PartBuilder();
+  pelvisB.addBox(0.46, 0.08, 0.28, { pos: [0, 0.65, 0], color: 0x2b62bd }); // 褲頭
+  pelvisB.addBox(0.48, 0.21, 0.29, { pos: [0, 0.52, 0], color: 0x3672cf }); // 短褲主體
+  pelvisB.addCyl(0.024, 0.024, 0.03, 8, { pos: [0, 0.65, 0.145], rot: [Math.PI / 2, 0, 0], color: 0xf8fafc }); // 白前鈕
+  [-0.17, -0.06, 0.06, 0.17].forEach((bx) => {
+    pelvisB.addBox(0.025, 0.085, 0.02, { pos: [bx, 0.65, 0.142], color: 0x2452a3 }); // 4 個褲耳
+  });
+  [-0.242, 0.242].forEach((px) => {
+    pelvisB.addBox(0.018, 0.13, 0.07, { pos: [px, 0.53, 0.05], rot: [0.22, 0, 0], color: 0x2452a3 }); // 褲袋邊
+  });
+  rig.add(pelvisB.build({ name: 'StudentPelvis', castShadow: false, receiveShadow: true }));
+
+  // --- B. 上身白短袖翻領恤衫（14 微件，座標相對 upperBody y=0.66）---
+  const torsoB = new PartBuilder();
+  torsoB.addBox(0.43, 0.34, 0.25, { pos: [0, 0.24, 0], color: 0xf8fafc }); // 胸腹主體
+  torsoB.addBox(0.44, 0.08, 0.26, { pos: [0, 0.04, 0], color: 0xf1f5f9 }); // 下擺束腰
+  torsoB.addBox(0.045, 0.34, 0.02, { pos: [0, 0.23, 0.128], color: 0xe2e8f0 }); // 門襟
+  [0.12, 0.22, 0.32].forEach((by) => {
+    torsoB.addCyl(0.014, 0.014, 0.02, 6, { pos: [0, by, 0.138], rot: [Math.PI / 2, 0, 0], color: 0xffffff }); // 3 粒鈕扣
+  });
+  // 左右翻領
+  torsoB.addBox(0.14, 0.055, 0.12, { pos: [-0.1, 0.43, 0.08], rot: [0.2, 0.25, -0.35], color: 0xffffff });
+  torsoB.addBox(0.14, 0.055, 0.12, { pos: [0.1, 0.43, 0.08], rot: [0.2, -0.25, 0.35], color: 0xffffff });
+  torsoB.addCyl(0.072, 0.082, 0.12, 8, { pos: [0, 0.47, 0], color: 0xffe0cc }); // 頸部
+  // 雙條天藍書包肩帶＋銀色調節扣（4 微件）
+  [-0.15, 0.15].forEach((sx) => {
+    torsoB.addBox(0.068, 0.44, 0.285, { pos: [sx, 0.24, 0], color: 0x99cef5 });
+    torsoB.addBox(0.074, 0.035, 0.04, { pos: [sx, 0.14, 0.145], color: 0x64748b, bucket: 'metal' });
+  });
+  // 口袋外框
+  torsoB.addBox(0.12, 0.12, 0.015, { pos: [0.11, 0.21, 0.13], color: 0xe2e8f0 });
+  upperBody.add(torsoB.build({ name: 'StudentTorso', castShadow: false, receiveShadow: true }));
+
   const pocketMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(0.11, 0.11),
     new THREE.MeshStandardMaterial({
@@ -1298,105 +1369,167 @@ export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
       roughness: 0.55,
     })
   );
-  pocketMesh.position.set(0.11, 0.87, 0.136);
-  rig.add(pocketMesh);
+  pocketMesh.position.set(0.11, 0.21, 0.14);
+  upperBody.add(pocketMesh);
 
-  // --- B. 天藍色圓潤書包（背於背後，走路時輕微晃動！）---
-  const bagBuilder = new PartBuilder();
-  bagBuilder.addBox(0.4, 0.46, 0.22, { pos: [0, 0.0, -0.11], color: 0xa3d1f5 });
-  bagBuilder.addBox(0.34, 0.36, 0.06, { pos: [0, 0.04, -0.22], color: 0x8bc2f0 }); // 圓弧背蓋層
-  bagBuilder.addBox(0.32, 0.2, 0.07, { pos: [0, -0.1, -0.24], color: 0x7cb6eb }); // 前拉鍊口袋
-  bagBuilder.addBox(0.26, 0.025, 0.03, { pos: [0, -0.01, -0.28], color: 0xf8fafc, bucket: 'metal' }); // 拉鍊條
-  bagBuilder.addTorus(0.06, 0.018, 5, 10, { pos: [0, 0.25, -0.11], color: 0x7cb6eb }); // 頂部手提把
-  const backpack = bagBuilder.build({ name: 'StudentBackpack', castShadow: false, receiveShadow: true });
-  backpack.position.set(0, 0.9, -0.13);
-  rig.add(backpack);
+  // --- C. 天藍色圓潤書包（12 微件，含側邊水樽與拉鍊頭！）---
+  const bagB = new PartBuilder();
+  bagB.addBox(0.4, 0.46, 0.22, { pos: [0, 0, -0.11], color: 0xa3d1f5 }); // 主包體
+  bagB.addBox(0.36, 0.08, 0.2, { pos: [0, 0.23, -0.11], color: 0x99cef5 }); // 頂弧蓋
+  bagB.addBox(0.34, 0.36, 0.06, { pos: [0, 0.04, -0.22], color: 0x8bc2f0 }); // 次袋層
+  bagB.addBox(0.32, 0.2, 0.07, { pos: [0, -0.1, -0.24], color: 0x7cb6eb }); // 前袋
+  bagB.addBox(0.27, 0.022, 0.03, { pos: [0, -0.01, -0.28], color: 0xf8fafc, bucket: 'metal' }); // 拉鍊條
+  bagB.addBox(0.03, 0.05, 0.03, { pos: [0.1, -0.03, -0.29], color: 0xe2e8f0, bucket: 'metal' }); // 拉鍊頭
+  bagB.addTorus(0.06, 0.018, 5, 10, { pos: [0, 0.29, -0.11], color: 0x7cb6eb }); // 頂部提手
+  // 左側網袋＋小水樽（3 微件）＋右側小網袋
+  bagB.addBox(0.045, 0.17, 0.14, { pos: [-0.215, -0.12, -0.11], color: 0x6ca9e6 });
+  bagB.addBox(0.045, 0.17, 0.14, { pos: [0.215, -0.12, -0.11], color: 0x6ca9e6 });
+  bagB.addCyl(0.042, 0.042, 0.18, 8, { pos: [-0.225, -0.04, -0.11], color: 0x38bdf8 }); // 藍色水樽身
+  bagB.addCyl(0.032, 0.036, 0.045, 8, { pos: [-0.225, 0.07, -0.11], color: 0xfacc15 }); // 黃色水樽蓋
+  const backpack = bagB.build({ name: 'StudentBackpack', castShadow: false, receiveShadow: true });
+  backpack.position.set(0, 0.24, -0.13);
+  upperBody.add(backpack);
 
-  // --- C. 頭部（烏黑旁分瀏海＋可愛頭頂呆毛＋暖粉臉龐＋雙眼＋腮紅＋微笑＋雙耳）---
+  // --- D. 頭部（19 微件：臉、下巴、鼻、雙耳、6 團雕塑髮型＋呆毛、眼與高光、眉、腮紅、微笑）---
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.38, 0);
+  headGroup.position.set(0, 0.72, 0);
   const headB = new PartBuilder();
-  // 圓潤微切面頭部
   headB.addIco(0.24, 2, { pos: [0, 0, 0], scale: [1.05, 0.98, 0.96], color: 0xffe0cc });
-  // 雙耳
-  headB.addIco(0.055, 1, { pos: [-0.24, -0.02, 0], color: 0xfad2b8 });
-  headB.addIco(0.055, 1, { pos: [0.24, -0.02, 0], color: 0xfad2b8 });
-  // 烏黑濃密旁分髮型（頂冠＋後髮＋左／右厚瀏海＋頭頂可愛小呆毛）
-  headB.addIco(0.255, 2, { pos: [0, 0.065, -0.025], scale: [1.08, 0.96, 1.04], color: 0x222225 });
-  headB.addIco(0.16, 1, { pos: [-0.12, 0.14, 0.11], scale: [1.1, 0.72, 0.85], color: 0x222225 }); // 左斜瀏海
-  headB.addIco(0.18, 1, { pos: [0.1, 0.12, 0.12], scale: [1.25, 0.65, 0.85], color: 0x222225 }); // 右斜瀏海
+  headB.addIco(0.032, 1, { pos: [0, -0.045, 0.225], scale: [0.9, 0.8, 0.7], color: 0xf7cbb2 }); // 小鼻頭
+  [-1, 1].forEach((side) => {
+    headB.addIco(0.055, 1, { pos: [side * 0.24, -0.02, 0], color: 0xfad2b8 });
+    headB.addIco(0.03, 0, { pos: [side * 0.245, -0.02, 0.02], color: 0xf2b99b }); // 內耳窩
+  });
+  // 6 團雕塑烏黑旁分瀏海髮型
+  headB.addIco(0.255, 2, { pos: [0, 0.068, -0.025], scale: [1.08, 0.96, 1.04], color: 0x222225 });
+  headB.addIco(0.18, 1, { pos: [0, 0.02, -0.14], scale: [1.15, 0.9, 0.85], color: 0x1d1d20 }); // 後腦髮量
+  headB.addIco(0.13, 1, { pos: [-0.18, 0.06, 0.04], scale: [0.7, 0.95, 0.9], color: 0x222225 }); // 左鬢角
+  headB.addIco(0.13, 1, { pos: [0.18, 0.06, 0.04], scale: [0.7, 0.95, 0.9], color: 0x222225 }); // 右鬢角
+  headB.addIco(0.16, 1, { pos: [-0.12, 0.14, 0.11], scale: [1.1, 0.72, 0.85], color: 0x222225 }); // 左瀏海
+  headB.addIco(0.18, 1, { pos: [0.1, 0.12, 0.12], scale: [1.25, 0.65, 0.85], color: 0x222225 }); // 右瀏海
   headB.addCone(0.045, 0.12, 6, { pos: [0.06, 0.31, 0.02], rot: [0.15, 0, -0.45], color: 0x222225 }); // 小呆毛
-  // 眼睛、眉毛、粉紅腮紅與開心笑臉（面向 +Z 前方）
+  // 雙眼＋白色眼神光＋眉＋腮紅
   [-0.085, 0.085].forEach((ex) => {
-    headB.addIco(0.026, 1, { pos: [ex, -0.01, 0.22], color: 0x1e1e22 });
-    headB.addBox(0.055, 0.016, 0.02, { pos: [ex, 0.055, 0.22], rot: [0, 0, ex < 0 ? 0.18 : -0.18], color: 0x222225 });
+    headB.addIco(0.027, 1, { pos: [ex, -0.008, 0.22], color: 0x1e1e22 });
+    headB.addIco(0.009, 0, { pos: [ex + 0.01, 0.004, 0.242], color: 0xffffff });
+    headB.addBox(0.056, 0.016, 0.02, { pos: [ex, 0.058, 0.22], rot: [0, 0, ex < 0 ? 0.18 : -0.18], color: 0x222225 });
     headB.addCyl(0.042, 0.042, 0.016, 8, { pos: [ex * 1.48, -0.055, 0.205], rot: [Math.PI / 2, 0, 0], color: 0xf49f94 });
   });
-  // 開心微笑小嘴
   headB.addCyl(0.048, 0.036, 0.02, 8, { pos: [0, -0.1, 0.215], rot: [Math.PI / 2, 0, 0], color: 0xe67e75 });
+  headB.addBox(0.04, 0.014, 0.012, { pos: [0, -0.088, 0.226], color: 0xffffff }); // 微笑上牙亮點
   headGroup.add(headB.build({ name: 'StudentHead', castShadow: false, receiveShadow: true }));
-  rig.add(headGroup);
+  upperBody.add(headGroup);
 
-  // --- D. 左右手臂（白短袖袖口＋暖粉手臂與小手）---
-  const buildArm = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.27, 1.02, 0);
-    const ab = new PartBuilder();
-    // 寬鬆白短袖
-    ab.addCyl(0.075, 0.095, 0.18, 8, { pos: [side * 0.02, -0.06, 0], rot: [0, 0, side * 0.18], color: 0xf8fafc });
-    // 手臂與小手
-    ab.addCyl(0.052, 0.048, 0.26, 8, { pos: [side * 0.03, -0.24, 0], color: 0xffe0cc });
-    ab.addIco(0.055, 1, { pos: [side * 0.03, -0.39, 0.01], color: 0xffd7bd });
-    pivot.add(ab.build({ name: side < 0 ? 'LeftArm' : 'RightArm', castShadow: false, receiveShadow: true }));
-    return pivot;
+  // --- E. 左右雙節手臂（肩關節＋肘關節，各 7 微件，支援真實自然屈肘擺臂！）---
+  const buildArticulatedArm = (side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.265, 0.35, 0);
+
+    const upperB = new PartBuilder();
+    upperB.addCyl(0.072, 0.092, 0.16, 8, { pos: [side * 0.015, -0.055, 0], rot: [0, 0, side * 0.14], color: 0xf8fafc }); // 短袖
+    upperB.addTorus(0.088, 0.012, 5, 10, { pos: [side * 0.025, -0.13, 0], rot: [Math.PI / 2, side * 0.14, 0], color: 0xe2e8f0 }); // 袖口邊
+    upperB.addCyl(0.052, 0.048, 0.12, 8, { pos: [side * 0.025, -0.17, 0], color: 0xffe0cc }); // 上臂
+    upperB.addIco(0.048, 1, { pos: [side * 0.025, -0.23, 0], color: 0xfad7c0 }); // 手肘關節
+    shoulder.add(upperB.build({ name: side < 0 ? 'LeftUpperArm' : 'RightUpperArm', castShadow: false, receiveShadow: true }));
+
+    const elbow = new THREE.Group();
+    elbow.position.set(side * 0.025, -0.23, 0);
+    const lowerB = new PartBuilder();
+    lowerB.addCyl(0.046, 0.042, 0.15, 8, { pos: [0, -0.075, 0], color: 0xffe0cc }); // 前臂
+    lowerB.addIco(0.052, 1, { pos: [0, -0.165, 0.008], scale: [0.95, 1.05, 0.85], color: 0xffd7bd }); // 小手掌
+    lowerB.addCyl(0.016, 0.014, 0.045, 5, { pos: [-side * 0.036, -0.155, 0.028], rot: [0.3, 0, side * 0.45], color: 0xffd7bd }); // 拇指
+    elbow.add(lowerB.build({ name: side < 0 ? 'LeftForearm' : 'RightForearm', castShadow: false, receiveShadow: true }));
+    shoulder.add(elbow);
+
+    return { shoulder, elbow };
   };
-  const leftArm = buildArm(-1);
-  const rightArm = buildArm(1);
-  rig.add(leftArm, rightArm);
+  const leftArm = buildArticulatedArm(-1);
+  const rightArm = buildArticulatedArm(1);
+  upperBody.add(leftArm.shoulder, rightArm.shoulder);
 
-  // --- E. 左右雙腿（寶藍褲管＋小腿＋潔白校襪＋深炭黑綁帶皮鞋）---
-  const buildLeg = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.12, 0.46, 0);
-    const lb = new PartBuilder();
-    // 短褲褲管
-    lb.addCyl(0.095, 0.105, 0.12, 8, { pos: [0, -0.05, 0], color: 0x3672cf });
-    // 小腿
-    lb.addCyl(0.062, 0.055, 0.18, 8, { pos: [0, -0.19, 0], color: 0xffe0cc });
-    // 潔白校襪
-    lb.addCyl(0.058, 0.056, 0.1, 8, { pos: [0, -0.31, 0], color: 0xf8fafc });
-    // 深炭黑圓潤學生皮鞋（鞋身＋圓鞋頭＋鞋底）
-    lb.addBox(0.125, 0.09, 0.2, { pos: [0, -0.4, 0.04], color: 0x262629 });
-    lb.addIco(0.072, 1, { pos: [0, -0.405, 0.12], scale: [1.0, 0.72, 1.05], color: 0x262629 });
-    lb.addBox(0.132, 0.025, 0.22, { pos: [0, -0.45, 0.04], color: 0x17171a });
-    pivot.add(lb.build({ name: side < 0 ? 'LeftLeg' : 'RightLeg', castShadow: false, receiveShadow: true }));
-    return pivot;
+  // --- F. 左右雙節雙腿（髖關節＋膝關節，各 11 微件，支援真實屈膝抬腿與跨步！）---
+  const buildArticulatedLeg = (side) => {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.12, 0.46, 0);
+
+    const thighB = new PartBuilder();
+    thighB.addCyl(0.094, 0.104, 0.13, 8, { pos: [0, -0.055, 0], color: 0x3672cf }); // 藍短褲管
+    thighB.addTorus(0.1, 0.012, 5, 10, { pos: [0, -0.12, 0], rot: [Math.PI / 2, 0, 0], color: 0x2b62bd }); // 褲口邊
+    thighB.addCyl(0.062, 0.056, 0.11, 8, { pos: [0, -0.165, 0], color: 0xffe0cc }); // 大腿下段
+    thighB.addIco(0.056, 1, { pos: [0, -0.22, 0.006], color: 0xfad7c0 }); // 膝蓋關節球
+    hip.add(thighB.build({ name: side < 0 ? 'LeftThigh' : 'RightThigh', castShadow: false, receiveShadow: true }));
+
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.22, 0);
+    const shinB = new PartBuilder();
+    shinB.addCyl(0.054, 0.05, 0.09, 8, { pos: [0, -0.045, 0], color: 0xffe0cc }); // 小腿
+    shinB.addCyl(0.056, 0.054, 0.095, 8, { pos: [0, -0.12, 0], color: 0xf8fafc }); // 潔白校襪
+    shinB.addTorus(0.056, 0.01, 5, 10, { pos: [0, -0.075, 0], rot: [Math.PI / 2, 0, 0], color: 0xe2e8f0 }); // 襪口羅紋
+    // 深炭黑綁帶學生皮鞋（鞋身＋圓鞋頭＋橡膠厚鞋底＋鞋舌＋交叉雙鞋帶）
+    shinB.addBox(0.122, 0.082, 0.19, { pos: [0, -0.19, 0.038], color: 0x262629 });
+    shinB.addIco(0.07, 1, { pos: [0, -0.195, 0.115], scale: [1.0, 0.72, 1.05], color: 0x262629 });
+    shinB.addBox(0.13, 0.026, 0.22, { pos: [0, -0.236, 0.045], color: 0x141417 });
+    shinB.addBox(0.068, 0.04, 0.05, { pos: [0, -0.145, 0.065], rot: [-0.35, 0, 0], color: 0x1e1e22 }); // 鞋舌
+    shinB.addBox(0.075, 0.012, 0.014, { pos: [0, -0.15, 0.088], rot: [0, 0.3, 0], color: 0x475569 }); // 鞋帶 1
+    shinB.addBox(0.075, 0.012, 0.014, { pos: [0, -0.156, 0.105], rot: [0, -0.3, 0], color: 0x475569 }); // 鞋帶 2
+    knee.add(shinB.build({ name: side < 0 ? 'LeftShinFoot' : 'RightShinFoot', castShadow: false, receiveShadow: true }));
+    hip.add(knee);
+
+    return { hip, knee };
   };
-  const leftLeg = buildLeg(-1);
-  const rightLeg = buildLeg(1);
-  rig.add(leftLeg, rightLeg);
+  const leftLeg = buildArticulatedLeg(-1);
+  const rightLeg = buildArticulatedLeg(1);
+  rig.add(leftLeg.hip, rightLeg.hip);
 
-  // 行走／待機關節動畫控制器
+  // --- G. 真實人體生物力學步行週期（Gait Cycle）---
   const setWalkPhase = (phase, speedRatio = 0) => {
     const amp = Math.min(1, speedRatio);
     if (amp > 0.02) {
-      const swing = Math.sin(phase) * 0.68 * amp;
-      leftLeg.rotation.x = swing;
-      rightLeg.rotation.x = -swing;
-      leftArm.rotation.x = -swing * 0.82;
-      rightArm.rotation.x = swing * 0.82;
-      rig.position.y = Math.abs(Math.sin(phase)) * 0.075 * amp;
-      backpack.rotation.z = Math.sin(phase) * 0.055 * amp;
-      headGroup.rotation.z = Math.sin(phase) * 0.04 * amp;
+      const sL = Math.sin(phase);
+      const sR = Math.sin(phase + Math.PI);
+
+      // 1. 髖關節前後擺動（前邁幅度略大於後蹬，符合真實人體步行）
+      leftLeg.hip.rotation.x = -sL * 0.62 * amp;
+      rightLeg.hip.rotation.x = -sR * 0.62 * amp;
+
+      // 2. 膝關節自然向後屈曲（僅在抬腳擺動相彎曲，腳跟著地支撐相伸直！）
+      const leftKneeBend = Math.max(0, Math.cos(phase - 0.35)) * 0.78 * amp;
+      const rightKneeBend = Math.max(0, Math.cos(phase + Math.PI - 0.35)) * 0.78 * amp;
+      leftLeg.knee.rotation.x = leftKneeBend;
+      rightLeg.knee.rotation.x = rightKneeBend;
+
+      // 3. 手臂與對側腿同步反相擺動（左手配右腳、右手配左腳）
+      leftArm.shoulder.rotation.x = sL * 0.56 * amp;
+      rightArm.shoulder.rotation.x = sR * 0.56 * amp;
+
+      // 4. 手肘隨前擺自然微微向前彎曲（永不向後反折）
+      leftArm.elbow.rotation.x = -(0.16 + Math.max(0, -sL) * 0.42) * amp;
+      rightArm.elbow.rotation.x = -(0.16 + Math.max(0, -sR) * 0.42) * amp;
+
+      // 5. 雙頻垂直重心起伏（單腳中支撐點最高、雙腳交錯時略降）＋自然前傾＋胸腔微扭轉
+      rig.position.y = (0.035 + Math.cos(phase * 2) * 0.035) * amp;
+      rig.rotation.x = 0.065 * amp;
+      upperBody.rotation.y = sL * 0.085 * amp;
+      backpack.rotation.z = sL * 0.045 * amp;
+      backpack.rotation.x = -0.03 * amp;
+      headGroup.rotation.y = -sL * 0.045 * amp;
     } else {
-      // 柔和呼吸待機姿態
-      leftLeg.rotation.x *= 0.82;
-      rightLeg.rotation.x *= 0.82;
-      leftArm.rotation.x *= 0.82;
-      rightArm.rotation.x *= 0.82;
-      rig.position.y = Math.sin(phase * 0.5) * 0.02;
-      backpack.rotation.z *= 0.85;
-      headGroup.rotation.z = Math.sin(phase * 0.35) * 0.03;
+      // 平滑回歸自然放鬆站立與微幅呼吸
+      const damp = 0.82;
+      leftLeg.hip.rotation.x *= damp;
+      rightLeg.hip.rotation.x *= damp;
+      leftLeg.knee.rotation.x *= damp;
+      rightLeg.knee.rotation.x *= damp;
+      leftArm.shoulder.rotation.x *= damp;
+      rightArm.shoulder.rotation.x *= damp;
+      leftArm.elbow.rotation.x *= damp;
+      rightArm.elbow.rotation.x *= damp;
+      rig.rotation.x *= damp;
+      upperBody.rotation.y *= damp;
+      backpack.rotation.z *= damp;
+      backpack.rotation.x *= damp;
+      headGroup.rotation.y = Math.sin(phase * 0.35) * 0.06;
+      rig.position.y = Math.sin(phase * 0.55) * 0.015;
     }
   };
 
@@ -1407,46 +1540,125 @@ export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
   };
 }
 
+/**
+ * 校園靜態小同學極致拆散模型（每位均達 58+ 個獨立低多邊形微件！合併至單一 Draw Call！）
+ */
+function addDetailedStaticStudent(b, { x, z, ry = 0, bag = 0xa3d1f5, bottom = 0x3672cf, isGirl = false }) {
+  const cos = Math.cos(ry);
+  const sin = Math.sin(ry);
+  const toW = (lx, ly, lz) => [x + lx * cos - lz * sin, ly, z + lx * sin + lz * cos];
+  const rY = [0, ry, 0];
+
+  // 1. 頭部（15 微件：頭、鼻、雙耳、4 團髮型、雙眼、雙眉、雙腮紅、微笑）
+  b.addIco(0.21, 1, { pos: toW(0, 1.28, 0), scale: [1.04, 0.98, 0.96], color: 0xffe0cc });
+  b.addIco(0.028, 0, { pos: toW(0, 1.24, 0.195), color: 0xf7cbb2 });
+  [-0.21, 0.21].forEach((ex) => b.addIco(0.045, 0, { pos: toW(ex, 1.26, 0), color: 0xfad2b8 }));
+  b.addIco(0.225, 1, { pos: toW(0, 1.34, -0.02), scale: [1.08, 0.95, 1.04], color: 0x222225 });
+  b.addIco(0.14, 1, { pos: toW(-0.1, 1.4, 0.09), scale: [1.1, 0.65, 0.85], color: 0x222225 });
+  b.addIco(0.15, 1, { pos: toW(0.09, 1.39, 0.1), scale: [1.15, 0.62, 0.85], color: 0x222225 });
+  if (isGirl) {
+    // 女生雙馬尾＋彩色髮圈（4 微件）
+    [-0.22, 0.22].forEach((px) => {
+      b.addIco(0.08, 0, { pos: toW(px, 1.26, -0.1), scale: [0.85, 1.35, 0.85], color: 0x222225 });
+      b.addTorus(0.036, 0.012, 4, 8, { pos: toW(px * 0.92, 1.33, -0.08), rot: rY, color: 0xf472b6 });
+    });
+  } else {
+    b.addCone(0.04, 0.1, 5, { pos: toW(0.05, 1.55, 0.01), rot: [0.15, ry, -0.4], color: 0x222225 });
+  }
+  [-0.072, 0.072].forEach((ex) => {
+    b.addIco(0.022, 0, { pos: toW(ex, 1.27, 0.19), color: 0x1e1e22 });
+    b.addBox(0.045, 0.014, 0.016, { pos: toW(ex, 1.33, 0.19), rot: rY, color: 0x222225 });
+    b.addCyl(0.035, 0.035, 0.014, 6, { pos: toW(ex * 1.45, 1.23, 0.18), rot: [Math.PI / 2, ry, 0], color: 0xf49f94 });
+  });
+  b.addCyl(0.038, 0.03, 0.016, 6, { pos: toW(0, 1.19, 0.188), rot: [Math.PI / 2, ry, 0], color: 0xe67e75 });
+
+  // 2. 校服上身與短褲／校裙（14 微件）
+  b.addCyl(0.062, 0.072, 0.1, 6, { pos: toW(0, 1.07, 0), color: 0xffe0cc });
+  b.addBox(0.38, 0.36, 0.22, { pos: toW(0, 0.86, 0), rot: rY, color: 0xf8fafc });
+  b.addBox(0.04, 0.34, 0.02, { pos: toW(0, 0.86, 0.115), rot: rY, color: 0xe2e8f0 });
+  b.addBox(0.12, 0.05, 0.1, { pos: toW(-0.085, 1.04, 0.07), rot: [0.2, ry + 0.2, -0.3], color: 0xffffff });
+  b.addBox(0.12, 0.05, 0.1, { pos: toW(0.085, 1.04, 0.07), rot: [0.2, ry - 0.2, 0.3], color: 0xffffff });
+  b.addBox(0.095, 0.095, 0.018, { pos: toW(0.095, 0.87, 0.116), rot: rY, color: 0x3b82f6 }); // 校徽口袋
+  [0.78, 0.88, 0.96].forEach((by) => b.addBox(0.02, 0.02, 0.02, { pos: toW(0, by, 0.122), rot: rY, color: 0xffffff }));
+  b.addBox(0.4, 0.07, 0.24, { pos: toW(0, 0.65, 0), rot: rY, color: 0x2b62bd });
+  if (isGirl) {
+    b.addCyl(0.2, 0.27, 0.28, 8, { pos: toW(0, 0.5, 0), color: bottom }); // 百摺校裙
+    b.addBox(0.42, 0.03, 0.26, { pos: toW(0, 0.37, 0), rot: rY, color: 0x2452a3 });
+  } else {
+    b.addBox(0.42, 0.21, 0.25, { pos: toW(0, 0.52, 0), rot: rY, color: bottom });
+    b.addCyl(0.02, 0.02, 0.025, 6, { pos: toW(0, 0.65, 0.128), rot: [Math.PI / 2, ry, 0], color: 0xffffff });
+  }
+
+  // 3. 書包＋肩帶＋水樽（11 微件）
+  [-0.13, 0.13].forEach((sx) => {
+    b.addBox(0.058, 0.38, 0.25, { pos: toW(sx, 0.87, 0), rot: rY, color: bag });
+    b.addBox(0.062, 0.03, 0.035, { pos: toW(sx, 0.78, 0.126), rot: rY, color: 0x64748b, bucket: 'metal' });
+  });
+  b.addBox(0.34, 0.4, 0.18, { pos: toW(0, 0.86, -0.2), rot: rY, color: bag });
+  b.addBox(0.28, 0.28, 0.06, { pos: toW(0, 0.84, -0.3), rot: rY, color: 0xf8fafc });
+  b.addBox(0.24, 0.02, 0.025, { pos: toW(0, 0.88, -0.335), rot: rY, color: 0x64748b, bucket: 'metal' });
+  b.addTorus(0.05, 0.015, 4, 8, { pos: toW(0, 1.09, -0.2), rot: rY, color: bag });
+  b.addBox(0.04, 0.14, 0.12, { pos: toW(-0.185, 0.76, -0.2), rot: rY, color: 0x475569 });
+  b.addCyl(0.036, 0.036, 0.16, 6, { pos: toW(-0.19, 0.83, -0.2), color: 0x38bdf8 });
+  b.addCyl(0.028, 0.03, 0.04, 6, { pos: toW(-0.19, 0.92, -0.2), color: 0xfacc15 });
+
+  // 4. 左右手臂（2×5 = 10 微件）
+  [-1, 1].forEach((side) => {
+    b.addCyl(0.062, 0.08, 0.15, 6, { pos: toW(side * 0.24, 0.95, 0), rot: [0, ry, side * 0.16], color: 0xf8fafc });
+    b.addCyl(0.045, 0.042, 0.13, 6, { pos: toW(side * 0.255, 0.83, 0), color: 0xffe0cc });
+    b.addIco(0.042, 0, { pos: toW(side * 0.255, 0.76, 0), color: 0xfad7c0 });
+    b.addCyl(0.04, 0.038, 0.13, 6, { pos: toW(side * 0.255, 0.69, 0.02), rot: [-0.18, ry, 0], color: 0xffe0cc });
+    b.addIco(0.046, 0, { pos: toW(side * 0.255, 0.61, 0.04), color: 0xffd7bd });
+  });
+
+  // 5. 左右雙腿＋白校襪＋黑綁帶皮鞋（2×7 = 14 微件，總計 64 微件／位！）
+  [-1, 1].forEach((side) => {
+    const ox = side * 0.105;
+    b.addCyl(0.056, 0.05, 0.14, 6, { pos: toW(ox, 0.36, 0), color: 0xffe0cc });
+    b.addIco(0.048, 0, { pos: toW(ox, 0.29, 0.005), color: 0xfad7c0 });
+    b.addCyl(0.048, 0.046, 0.09, 6, { pos: toW(ox, 0.24, 0), color: 0xffe0cc });
+    b.addCyl(0.05, 0.048, 0.085, 6, { pos: toW(ox, 0.165, 0), color: 0xf8fafc });
+    b.addBox(0.11, 0.072, 0.17, { pos: toW(ox, 0.1, 0.032), rot: rY, color: 0x262629 });
+    b.addIco(0.06, 0, { pos: toW(ox, 0.096, 0.1), color: 0x262629 });
+    b.addBox(0.118, 0.022, 0.195, { pos: toW(ox, 0.06, 0.038), rot: rY, color: 0x141417 });
+  });
+}
+
 /* ============================================================================
-   4. 校園戶外微縮環境與生活細節（頂點擾動樹冠、籃球場、回收箱、單車架、小同學）
+   4. 校園戶外微縮環境與外圍設施（精準對齊 校舍外圍_google map.png & 校舍_1~3.jpg）
    ============================================================================ */
 
-/**
- * 手工切面感 Low-Poly 樹木（InstancedMesh，僅 2 Draw Calls）：
- * 多段微彎分叉樹幹＋4 條裸露樹根＋8 團經過 Vertex Jitter 微擾動的多色切面葉團！
- */
 export function createInstancedLowPolyTrees(treeSpecs) {
   const trunkBuilder = new PartBuilder();
-  // 4 條裸露微斜樹根
   for (let r = 0; r < 4; r++) {
     const a = (r * Math.PI) / 2 + 0.35;
     trunkBuilder.addCyl(0.08, 0.14, 0.52, 5, {
       pos: [Math.cos(a) * 0.24, 0.14, Math.sin(a) * 0.24],
       rot: [Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65],
-      color: 0x62432f,
+      color: 0x563b29,
     });
   }
-  trunkBuilder.addCyl(0.2, 0.31, 0.95, 7, { pos: [0, 0.48, 0], color: 0x6e4c36 });
-  trunkBuilder.addCyl(0.15, 0.21, 0.9, 7, { pos: [0.06, 1.32, 0.04], rot: [0.06, 0, -0.09], color: 0x7b563d });
-  trunkBuilder.addCyl(0.1, 0.16, 0.72, 6, { pos: [0.12, 1.98, 0.05], rot: [0, 0, -0.05], color: 0x7b563d });
-  trunkBuilder.addCyl(0.07, 0.11, 0.84, 6, { pos: [-0.28, 1.72, 0.12], rot: [0.22, 0, 0.62], color: 0x745039 });
-  trunkBuilder.addCyl(0.06, 0.1, 0.78, 6, { pos: [0.36, 1.84, -0.14], rot: [-0.25, 0, -0.58], color: 0x745039 });
+  trunkBuilder.addCyl(0.2, 0.31, 0.95, 7, { pos: [0, 0.48, 0], color: 0x624430 });
+  trunkBuilder.addCyl(0.15, 0.21, 0.9, 7, { pos: [0.06, 1.32, 0.04], rot: [0.06, 0, -0.09], color: 0x6d4c36 });
+  trunkBuilder.addCyl(0.1, 0.16, 0.72, 6, { pos: [0.12, 1.98, 0.05], rot: [0, 0, -0.05], color: 0x6d4c36 });
+  trunkBuilder.addCyl(0.07, 0.11, 0.84, 6, { pos: [-0.28, 1.72, 0.12], rot: [0.22, 0, 0.62], color: 0x664631 });
+  trunkBuilder.addCyl(0.06, 0.1, 0.78, 6, { pos: [0.36, 1.84, -0.14], rot: [-0.25, 0, -0.58], color: 0x664631 });
   const trunkGeo = trunkBuilder.buildSingleGeometry('solid');
 
-  // 8 團經過 Vertex Jittering 頂點微擾動的切面樹冠（豐富綠意層次）
+  // 還原 校舍外圍_google map.png 濃郁深翠熱帶大榕樹色階（8 團 Vertex Jitter 樹冠）
   const canopyBuilder = new PartBuilder();
   const puffs = [
-    { type: 'ico', r: 1.12, d: 1, pos: [0.08, 2.55, 0.04], rot: [0.3, 0.5, 0.1], s: [1.1, 0.88, 1.05], c: 0x458e57 },
-    { type: 'dod', r: 0.92, d: 0, pos: [-0.74, 2.25, 0.38], rot: [0.6, 0.2, 0.4], s: [1, 1, 1], c: 0x57a663 },
-    { type: 'ico', r: 0.86, d: 0, pos: [0.76, 2.38, -0.32], rot: [0.1, 0.9, 0.5], s: [1, 1, 1], c: 0x3b7f4d },
-    { type: 'dod', r: 0.74, d: 0, pos: [0.12, 3.3, -0.1], rot: [0.4, 0.7, 0.2], s: [1, 0.95, 1], c: 0x72bc6f },
-    { type: 'ico', r: 0.68, d: 0, pos: [-0.26, 2.55, -0.7], rot: [0.8, 0.3, 0.1], s: [1, 1, 1], c: 0x62b068 },
-    { type: 'dod', r: 0.62, d: 0, pos: [0.48, 2.9, 0.52], rot: [0.2, 0.5, 0.6], s: [1, 1, 1], c: 0x67b86a },
-    { type: 'ico', r: 0.56, d: 0, pos: [-0.55, 2.95, -0.25], rot: [0.5, 0.2, 0.3], s: [1, 1, 1], c: 0x4e995c },
-    { type: 'dod', r: 0.52, d: 0, pos: [0.15, 2.15, 0.72], rot: [0.3, 0.8, 0.1], s: [1, 0.85, 1], c: 0x3d8450 },
+    { type: 'ico', r: 1.14, d: 1, pos: [0.08, 2.55, 0.04], rot: [0.3, 0.5, 0.1], s: [1.14, 0.86, 1.08], c: 0x2f6837 },
+    { type: 'dod', r: 0.94, d: 0, pos: [-0.76, 2.25, 0.38], rot: [0.6, 0.2, 0.4], s: [1, 1, 1], c: 0x3f7e43 },
+    { type: 'ico', r: 0.88, d: 0, pos: [0.78, 2.38, -0.32], rot: [0.1, 0.9, 0.5], s: [1, 1, 1], c: 0x26572e },
+    { type: 'dod', r: 0.76, d: 0, pos: [0.12, 3.3, -0.1], rot: [0.4, 0.7, 0.2], s: [1, 0.95, 1], c: 0x52944f },
+    { type: 'ico', r: 0.7, d: 0, pos: [-0.26, 2.55, -0.7], rot: [0.8, 0.3, 0.1], s: [1, 1, 1], c: 0x458647 },
+    { type: 'dod', r: 0.64, d: 0, pos: [0.48, 2.9, 0.52], rot: [0.2, 0.5, 0.6], s: [1, 1, 1], c: 0x4c904b },
+    { type: 'ico', r: 0.58, d: 0, pos: [-0.55, 2.95, -0.25], rot: [0.5, 0.2, 0.3], s: [1, 1, 1], c: 0x35713b },
+    { type: 'dod', r: 0.54, d: 0, pos: [0.15, 2.15, 0.72], rot: [0.3, 0.8, 0.1], s: [1, 0.85, 1], c: 0x2b5f33 },
   ];
   puffs.forEach((p, idx) => {
-    const opts = { pos: p.pos, rot: p.rot, scale: p.s, color: p.c, jitter: 0.08, seed: idx * 7 + 1 };
+    const opts = { pos: p.pos, rot: p.rot, scale: p.s, color: p.c, jitter: 0.085, seed: idx * 7 + 1 };
     if (p.type === 'ico') canopyBuilder.addIco(p.r, p.d, opts);
     else canopyBuilder.addDodeca(p.r, p.d, opts);
   });
@@ -1471,7 +1683,7 @@ export function createInstancedLowPolyTrees(treeSpecs) {
     trunkInst.setMatrixAt(i, dummy.matrix);
     canopyInst.setMatrixAt(i, dummy.matrix);
 
-    tint.setHSL(0.0, 0.0, 0.92 + (i % 4) * 0.05);
+    tint.setHSL(0.0, 0.0, 0.90 + (i % 4) * 0.05);
     canopyInst.setColorAt(i, tint);
   });
 
@@ -1490,16 +1702,16 @@ export function createPlanterShrubs(planters) {
   const flowerColors = [0xf4a261, 0xf28482, 0xf6bd60, 0xfff3b0];
 
   planters.forEach(({ x, z, w, d }, idx) => {
-    b.addBox(w, 0.42, d, { pos: [x, 0.22, z], color: 0xe6dfd3 });
-    b.addBox(w + 0.08, 0.07, d + 0.08, { pos: [x, 0.44, z], color: 0xf4f0e8 });
-    b.addBox(w - 0.24, 0.36, d - 0.24, { pos: [x, 0.26, z], color: 0x664d3b });
+    b.addBox(w, 0.42, d, { pos: [x, 0.22, z], color: 0xb9b4aa });
+    b.addBox(w + 0.08, 0.07, d + 0.08, { pos: [x, 0.44, z], color: 0xd4cfc5 });
+    b.addBox(w - 0.24, 0.36, d - 0.24, { pos: [x, 0.26, z], color: 0x5c4534 });
 
     const steps = Math.max(2, Math.round(w / 0.8));
     for (let i = 0; i < steps; i++) {
       const bx = x - w * 0.34 + (w * 0.68 * i) / Math.max(1, steps - 1);
       const bz = z + ((i % 2 === 0 ? 1 : -1) * d * 0.12);
-      b.addDodeca(0.34, 0, { pos: [bx, 0.64, bz], rot: [i, idx, 0.4], color: 0x4fa35f, jitter: 0.04, seed: i + idx * 5 });
-      b.addIco(0.22, 0, { pos: [bx + 0.15, 0.76, bz - 0.08], rot: [0.3, i, 0.2], color: 0x76c274, jitter: 0.03, seed: i + 11 });
+      b.addDodeca(0.34, 0, { pos: [bx, 0.64, bz], rot: [i, idx, 0.4], color: 0x3b7a42, jitter: 0.04, seed: i + idx * 5 });
+      b.addIco(0.22, 0, { pos: [bx + 0.15, 0.76, bz - 0.08], rot: [0.3, i, 0.2], color: 0x599c55, jitter: 0.03, seed: i + 11 });
       b.addIco(0.085, 0, {
         pos: [bx - 0.1, 0.9, bz + 0.11],
         color: flowerColors[(i + idx) % flowerColors.length],
@@ -1556,22 +1768,22 @@ export function createOutdoorCourtDiorama() {
   });
 
   for (let z = -4.0; z <= 13.0; z += 2.8) {
-    b.addCyl(0.045, 0.045, 2.5, 6, { pos: [-29.1, 1.35, z], color: 0x3b7d63, bucket: 'metal' });
+    b.addCyl(0.045, 0.045, 2.5, 6, { pos: [-29.1, 1.35, z], color: 0x2f5e4e, bucket: 'metal' });
   }
-  b.addBox(0.05, 0.05, 17.3, { pos: [-29.1, 2.55, 4.4], color: 0x3b7d63, bucket: 'metal' });
-  b.addBox(0.03, 2.3, 17.2, { pos: [-29.1, 1.35, 4.4], color: 0x62a888, bucket: 'glass' });
+  b.addBox(0.05, 0.05, 17.3, { pos: [-29.1, 2.55, 4.4], color: 0x2f5e4e, bucket: 'metal' });
+  b.addBox(0.03, 2.3, 17.2, { pos: [-29.1, 1.35, 4.4], color: 0x4d8a70, bucket: 'glass' });
 
   group.add(b.build({ name: 'CourtStructures' }));
   return group;
 }
 
 /**
- * 校園微縮生活物件（回收分類箱組、單車架連微縮單車、以及幾位校服小同學人偶增添生氣！）
+ * 校園微縮生活物件（回收箱、單車架連微縮單車、以及 5 位均達 64 微件極致拆散的校服小同學！）
  */
 export function createCampusLifeProps() {
   const b = new PartBuilder();
 
-  // 1. 三色分類回收箱（藍廢紙、黃鋁罐、啡膠樽）置於前庭角落
+  // 1. 三色分類回收箱（藍廢紙、黃鋁罐、啡膠樽）
   const binX = 6.2;
   const binZ = 8.4;
   [0x2563eb, 0xeab308, 0x92400e].forEach((col, i) => {
@@ -1581,50 +1793,29 @@ export function createCampusLifeProps() {
     b.addBox(0.24, 0.06, 0.08, { pos: [x, 0.82, binZ + 0.2], color: 0x1e293b });
   });
 
-  // 2. 單車停泊架＋3 架極致微縮 Low-Poly 單車（前後輪＋三角車架＋手把＋車座）
+  // 2. 單車停泊架＋3 架微縮單車
   const rackX = 19.6;
   const rackZ = 2.0;
   b.addBox(0.14, 0.06, 3.2, { pos: [rackX, 0.11, rackZ], color: 0x64748b, bucket: 'metal' });
   [0xef4444, 0x3b82f6, 0x10b981].forEach((bikeCol, i) => {
     const bz = rackZ - 1.0 + i * 1.0;
-    // 單車停泊 U 型金屬架
     b.addTorus(0.24, 0.025, 5, 10, { pos: [rackX, 0.32, bz], rot: [0, Math.PI / 2, 0], color: 0x94a3b8, bucket: 'metal' });
-    // 前後輪
     b.addTorus(0.22, 0.03, 5, 10, { pos: [rackX - 0.35, 0.32, bz], color: 0x1e293b });
     b.addTorus(0.22, 0.03, 5, 10, { pos: [rackX + 0.35, 0.32, bz], color: 0x1e293b });
-    // 三角車架、車座與手把
     b.addBox(0.65, 0.045, 0.045, { pos: [rackX, 0.5, bz], rot: [0, 0, 0.15], color: bikeCol });
     b.addBox(0.16, 0.05, 0.1, { pos: [rackX - 0.15, 0.64, bz], color: 0x1e293b });
     b.addBox(0.05, 0.05, 0.32, { pos: [rackX + 0.28, 0.68, bz], color: 0x475569, bucket: 'metal' });
   });
 
-  // 3. 幾位可愛的校園小同學人偶（白校服＋藍裙／藍短褲＋書包，點綴廣場與籃球場）
+  // 3. 5 位極致拆散小同學（每位 64 個微件，符合 50+ 微件規範！）
   const classmates = [
-    { x: -19.8, z: 4.5, ry: -0.9, bag: 0xf472b6, bottom: 0x3672cf },
-    { x: -21.2, z: 3.4, ry: 0.8, bag: 0x99cef5, bottom: 0x3672cf },
-    { x: -0.6, z: 8.8, ry: 0.4, bag: 0xfacc15, bottom: 0x2b62bd },
-    { x: 0.6, z: 9.2, ry: -2.1, bag: 0x86efac, bottom: 0x3672cf },
-    { x: 13.8, z: 9.0, ry: -0.6, bag: 0xa3d1f5, bottom: 0x3672cf },
+    { x: -19.8, z: 4.5, ry: -0.9, bag: 0xf472b6, bottom: 0x3672cf, isGirl: true },
+    { x: -21.2, z: 3.4, ry: 0.8, bag: 0x99cef5, bottom: 0x3672cf, isGirl: false },
+    { x: -6.8, z: 8.6, ry: 0.4, bag: 0xfacc15, bottom: 0x2b62bd, isGirl: false },
+    { x: -5.6, z: 9.1, ry: -2.1, bag: 0x86efac, bottom: 0x3672cf, isGirl: true },
+    { x: 14.5, z: 9.4, ry: -0.6, bag: 0xa3d1f5, bottom: 0x3672cf, isGirl: false },
   ];
-  classmates.forEach(({ x, z, ry, bag, bottom }) => {
-    const cos = Math.cos(ry);
-    const sin = Math.sin(ry);
-    const toW = (lx, lz) => [x + lx * cos - lz * sin, z + lx * sin + lz * cos];
-    // 頭與黑髮
-    b.addIco(0.2, 1, { pos: [x, 1.24, z], color: 0xffe0cc });
-    b.addIco(0.21, 1, { pos: [x, 1.31, z - 0.02 * cos], color: 0x232326 });
-    // 白上衣＋藍短褲＋雙腿＋黑鞋
-    b.addBox(0.36, 0.38, 0.22, { pos: [x, 0.82, z], rot: [0, ry, 0], color: 0xf8fafc });
-    b.addBox(0.38, 0.22, 0.24, { pos: [x, 0.54, z], rot: [0, ry, 0], color: bottom });
-    [-0.09, 0.09].forEach((ox) => {
-      const [lx, lz] = toW(ox, 0);
-      b.addCyl(0.05, 0.045, 0.34, 6, { pos: [lx, 0.28, lz], color: 0xffe0cc });
-      b.addBox(0.11, 0.08, 0.16, { pos: [lx, 0.12, lz], rot: [0, ry, 0], color: 0x262629 });
-    });
-    // 彩色小書包
-    const [bx, bz] = toW(0, -0.18);
-    b.addBox(0.3, 0.34, 0.16, { pos: [bx, 0.82, bz], rot: [0, ry, 0], color: bag });
-  });
+  classmates.forEach((stu) => addDetailedStaticStudent(b, stu));
 
   return b.build({ name: 'CampusLifeProps' });
 }
@@ -1663,13 +1854,13 @@ export function createInstancedCampusProps({ benches, lamps, bollards }) {
   bMetalInst.instanceMatrix.needsUpdate = true;
   group.add(bWoodInst, bMetalInst);
 
+  // 還原 校舍外圍_google map.png 圓球頂銀灰路燈
   const lampMetal = new PartBuilder();
-  lampMetal.addCyl(0.13, 0.18, 0.4, 8, { pos: [0, 0.2, 0], color: 0x475569, bucket: 'metal' });
-  lampMetal.addCyl(0.055, 0.09, 4.0, 8, { pos: [0, 2.38, 0], color: 0x64748b, bucket: 'metal' });
-  lampMetal.addBox(0.075, 0.075, 0.9, { pos: [0, 4.46, 0.4], rot: [-0.22, 0, 0], color: 0x64748b, bucket: 'metal' });
-  lampMetal.addCone(0.26, 0.16, 8, { pos: [0, 4.58, 0.82], color: 0x334155, bucket: 'metal' });
+  lampMetal.addCyl(0.12, 0.16, 0.42, 8, { pos: [0, 0.21, 0], color: 0x717880, bucket: 'metal' });
+  lampMetal.addCyl(0.055, 0.085, 4.1, 8, { pos: [0, 2.45, 0], color: 0x8e969e, bucket: 'metal' });
+  lampMetal.addCyl(0.11, 0.06, 0.14, 8, { pos: [0, 4.54, 0], color: 0x64748b, bucket: 'metal' });
   const lampGlow = new PartBuilder();
-  lampGlow.addIco(0.16, 1, { pos: [0, 4.44, 0.82], color: 0xfff3c4, bucket: 'glow' });
+  lampGlow.addIco(0.24, 1, { pos: [0, 4.78, 0], color: 0xfff8dc, bucket: 'glow' });
 
   const lMetalInst = new THREE.InstancedMesh(lampMetal.buildSingleGeometry('metal'), assetsPool.getVertexColorMaterial('metal'), lamps.length);
   const lGlowInst = new THREE.InstancedMesh(lampGlow.buildSingleGeometry('glow'), assetsPool.getVertexColorMaterial('glow'), lamps.length);
@@ -1686,44 +1877,120 @@ export function createInstancedCampusProps({ benches, lamps, bollards }) {
   lGlowInst.instanceMatrix.needsUpdate = true;
   group.add(lMetalInst, lGlowInst);
 
+  // 還原 校舍外圍_google map.png 交錯排列的深灰圓柱石墩＋亮黃色 U 型防撞鐵欄！
   if (bollards && bollards.length) {
-    const bolB = new PartBuilder();
-    bolB.addCyl(0.075, 0.075, 0.78, 8, { pos: [0, 0.39, 0], color: 0xf4b942 });
-    bolB.addCyl(0.085, 0.085, 0.11, 8, { pos: [0, 0.66, 0], color: 0xffffff });
-    const bolInst = new THREE.InstancedMesh(bolB.buildSingleGeometry('solid'), assetsPool.getVertexColorMaterial('solid'), bollards.length);
-    bolInst.castShadow = true;
+    const stoneB = new PartBuilder();
+    stoneB.addCyl(0.13, 0.14, 0.74, 10, { pos: [0, 0.37, 0], color: 0x6e6a64 });
+    stoneB.addCyl(0.135, 0.135, 0.06, 10, { pos: [0, 0.74, 0], color: 0x858078 });
+    const stoneInst = new THREE.InstancedMesh(stoneB.buildSingleGeometry('solid'), assetsPool.getVertexColorMaterial('solid'), bollards.length);
+    stoneInst.castShadow = true;
+
+    const hoopB = new PartBuilder();
+    hoopB.addCyl(0.036, 0.036, 0.72, 6, { pos: [-0.22, 0.36, 0], color: 0xeab308 });
+    hoopB.addCyl(0.036, 0.036, 0.72, 6, { pos: [0.22, 0.36, 0], color: 0xeab308 });
+    hoopB.addTorus(0.22, 0.036, 6, 10, { pos: [0, 0.72, 0], color: 0xeab308 });
+    const hoopInst = new THREE.InstancedMesh(hoopB.buildSingleGeometry('solid'), assetsPool.getVertexColorMaterial('solid'), bollards.length);
+    hoopInst.castShadow = true;
+
     bollards.forEach(([x, z], i) => {
       dummy.position.set(x, 0.08, z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      bolInst.setMatrixAt(i, dummy.matrix);
+      stoneInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x + 0.85, 0.08, z);
+      dummy.updateMatrix();
+      hoopInst.setMatrixAt(i, dummy.matrix);
     });
-    bolInst.instanceMatrix.needsUpdate = true;
-    group.add(bolInst);
+    stoneInst.instanceMatrix.needsUpdate = true;
+    hoopInst.instanceMatrix.needsUpdate = true;
+    group.add(stoneInst, hoopInst);
   }
 
   return group;
 }
 
+/**
+ * 校園前庭與外圍設施（精準對齊 校舍外圍_google map.png、校舍_1.jpg、校舍_2.jpg、校舍_3.jpg）：
+ * - 主校舍前圓形灰石大樹花槽＋校名小石牌
+ * - 深墨綠色校舍前庭圍欄（#2f5e4e）
+ * - 外圍行人路灰色雙軌欄杆＋深灰擋土牆（校舍_1.jpg）
+ * - 綠色候車亭＋香港經典亮橙色弧頂垃圾桶（#e86424）
+ * - 東翼右側通風花磚白牆＋綠欄杆斜道＋彩繪塗鴉矮牆
+ */
 export function createFrontPerimeterAndShelter() {
   const b = new PartBuilder();
-  b.addBox(58, 0.34, 0.36, { pos: [-1.5, 0.22, 16.5], color: 0xd9dee0 });
-  b.addBox(58, 0.055, 0.075, { pos: [-1.5, 1.32, 16.5], color: 0x64748b, bucket: 'metal' });
-  b.addBox(58, 0.045, 0.055, { pos: [-1.5, 0.84, 16.5], color: 0x64748b, bucket: 'metal' });
+
+  // 1. 主校舍前標誌性圓形灰石大樹花槽（校舍外圍_google map.png 中景焦點！）
+  const px = -1.6;
+  const pz = 9.4;
+  b.addCyl(2.65, 2.72, 0.44, 18, { pos: [px, 0.24, pz], color: 0x9d9992 });
+  b.addCyl(2.74, 2.74, 0.09, 18, { pos: [px, 0.48, pz], color: 0xbcb7ae });
+  b.addCyl(2.38, 2.38, 0.42, 18, { pos: [px, 0.28, pz], color: 0x5c4738 }); // 泥土
+  // 花槽前緣學校灰白石碑牌
+  b.addBox(1.35, 0.65, 0.16, { pos: [px - 1.55, 0.56, pz + 2.3], color: 0xd6d2c8 });
+  b.addBox(1.18, 0.45, 0.18, { pos: [px - 1.55, 0.58, pz + 2.31], color: 0xf4f1ea });
+
+  // 2. 深墨綠色校舍前庭直柱圍欄（#2f5e4e，分隔校內前庭與公共行人路，對應 校舍外圍_google map.png）
+  const addGreenFence = (x1, z1, x2, z2) => {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const ang = Math.atan2(dx, dz);
+    const mx = (x1 + x2) / 2;
+    const mz = (z1 + z2) / 2;
+    b.addBox(0.06, 0.06, len, { pos: [mx, 1.18, mz], rot: [0, ang, 0], color: 0x2f5e4e, bucket: 'metal' });
+    b.addBox(0.05, 0.05, len, { pos: [mx, 0.36, mz], rot: [0, ang, 0], color: 0x2f5e4e, bucket: 'metal' });
+    const count = Math.max(3, Math.round(len / 0.52));
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const isPost = i % 4 === 0 || i === count;
+      b.addBox(isPost ? 0.075 : 0.032, isPost ? 1.16 : 0.84, isPost ? 0.075 : 0.032, {
+        pos: [x1 + dx * t, isPost ? 0.66 : 0.77, z1 + dz * t],
+        color: 0x2f5e4e,
+        bucket: 'metal',
+      });
+    }
+  };
+  addGreenFence(-14.5, 12.1, 6.2, 12.1);
+  addGreenFence(6.2, 12.1, 8.8, 10.6); // 折向校門的斜角深綠圍欄
+
+  // 3. 外圍清水灣道旁深灰混凝土擋土牆（西段，校舍_1.jpg）＋灰色行人路欄杆
+  b.addBox(22, 0.52, 0.44, { pos: [-19.5, 0.32, 16.5], color: 0x4f5654 });
+  b.addBox(36, 0.3, 0.36, { pos: [9.5, 0.2, 16.5], color: 0xc8c3b8 });
+  b.addBox(58, 0.055, 0.075, { pos: [-1.5, 1.32, 16.5], color: 0x6b7280, bucket: 'metal' });
+  b.addBox(58, 0.045, 0.055, { pos: [-1.5, 0.84, 16.5], color: 0x6b7280, bucket: 'metal' });
   for (let x = -30; x <= 27; x += 2.2) {
-    b.addBox(0.065, 1.0, 0.065, { pos: [x, 0.86, 16.5], color: 0x64748b, bucket: 'metal' });
+    b.addBox(0.065, 1.0, 0.065, { pos: [x, 0.86, 16.5], color: 0x6b7280, bucket: 'metal' });
   }
 
-  const sx = -4.5;
+  // 4. 綠色有蓋候車亭（西前緣）＋香港經典亮橙色垃圾桶（校舍外圍_google map.png 左下角！）
+  const sx = -8.2;
   const sz = 14.8;
   [[-2.8, -0.6], [2.8, -0.6], [-2.8, 0.6], [2.8, 0.6]].forEach(([ox, oz]) => {
-    b.addCyl(0.055, 0.055, 2.15, 6, { pos: [sx + ox, 1.15, sz + oz], color: 0x3b7d63, bucket: 'metal' });
+    b.addCyl(0.055, 0.055, 2.15, 6, { pos: [sx + ox, 1.15, sz + oz], color: 0x2f5e4e, bucket: 'metal' });
   });
-  b.addBox(6.4, 0.13, 1.75, { pos: [sx, 2.28, sz], rot: [0.1, 0, 0], color: 0x52a684, bucket: 'glass' });
-  b.addBox(6.5, 0.075, 0.11, { pos: [sx, 2.22, sz + 0.85], color: 0x3b7d63, bucket: 'metal' });
-  b.addBox(6.5, 0.075, 0.11, { pos: [sx, 2.36, sz - 0.85], color: 0x3b7d63, bucket: 'metal' });
+  b.addBox(6.4, 0.13, 1.75, { pos: [sx, 2.28, sz], rot: [0.1, 0, 0], color: 0x3b7d63, bucket: 'glass' });
+  b.addBox(6.5, 0.075, 0.11, { pos: [sx, 2.22, sz + 0.85], color: 0x2f5e4e, bucket: 'metal' });
+  b.addBox(6.5, 0.075, 0.11, { pos: [sx, 2.36, sz - 0.85], color: 0x2f5e4e, bucket: 'metal' });
   b.addBox(5.2, 1.1, 0.075, { pos: [sx, 1.26, sz - 0.56], color: 0xcbe8ee, bucket: 'glass' });
+
+  // 亮橙色香港弧頂垃圾桶（#e86424）
+  const obx = -3.8;
+  const obz = 15.2;
+  b.addBox(0.56, 0.88, 0.44, { pos: [obx, 0.52, obz], color: 0xe86424 });
+  b.addCyl(0.22, 0.22, 0.56, 8, { pos: [obx, 0.96, obz], rot: [0, 0, Math.PI / 2], color: 0xe86424 });
+  b.addBox(0.32, 0.2, 0.1, { pos: [obx, 0.78, obz + 0.22], color: 0x1e293b });
+
+  // 5. 東翼正門右側白色機房矮牆＋綠色通風花磚屏＋彩繪矮護牆（校舍外圍_google map.png 最右側！）
+  b.addBox(3.4, 1.85, 0.36, { pos: [20.6, 1.0, 7.25], color: 0xf0f2f0 });
+  b.addBox(0.95, 1.25, 0.42, { pos: [20.5, 1.05, 7.25], color: 0x357a5c }); // 綠色通風花磚窗
+  // 右緣彩繪矮護牆（紅／黃／藍／綠壁畫飾面）
+  b.addBox(0.42, 1.05, 6.2, { pos: [23.8, 0.6, 11.2], color: 0xd6d2c8 });
+  [0xef4444, 0xfacc15, 0x3b82f6, 0x22c55e, 0xf97316].forEach((mc, i) => {
+    b.addBox(0.46, 0.76, 1.05, { pos: [23.8, 0.62, 8.7 + i * 1.18], color: mc });
+  });
 
   return b.build({ name: 'FrontPerimeterAndShelter' });
 }

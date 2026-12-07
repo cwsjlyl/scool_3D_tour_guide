@@ -229,29 +229,38 @@ class CampusAssetsPool {
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#e5dccb';
+    // 還原 校舍外圍_google map.png & 校舍_3.jpg 香港校園經典暖沙啡／赤土色人字／交錯連鎖地磚
+    ctx.fillStyle = '#b99d7f';
     ctx.fillRect(0, 0, 256, 256);
 
-    ctx.strokeStyle = 'rgba(135, 118, 96, 0.24)';
-    ctx.lineWidth = 2;
-    for (let y = 0; y < 256; y += 32) {
+    const shades = ['#c2a687', '#b59879', '#c8ae90', '#ad9072', '#be9f80'];
+    const brickW = 32;
+    const brickH = 16;
+    for (let row = 0; row < 256 / brickH; row++) {
+      const y = row * brickH;
+      const offset = row % 2 === 0 ? 0 : brickW / 2;
+      for (let col = -1; col <= 256 / brickW; col++) {
+        const x = col * brickW + offset;
+        const shade = shades[(row * 7 + col * 13 + 32) % shades.length];
+        ctx.fillStyle = shade;
+        ctx.fillRect(x + 1, y + 1, brickW - 2, brickH - 2);
+      }
+    }
+    // 細緻磚縫陰影
+    ctx.strokeStyle = 'rgba(92, 74, 56, 0.28)';
+    ctx.lineWidth = 1.5;
+    for (let y = 0; y <= 256; y += brickH) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(256, y);
       ctx.stroke();
-      const offset = (y / 32) % 2 === 0 ? 0 : 16;
-      for (let x = offset; x < 256; x += 32) {
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y + 32);
-        ctx.stroke();
-      }
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(8, 5);
+    tex.repeat.set(11, 7);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     this.textures.set('paver', tex);
     return tex;
   }

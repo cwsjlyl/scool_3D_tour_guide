@@ -688,6 +688,140 @@ button {
   box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.5);
 }
 
+.walk-floor-pill {
+  position: fixed;
+  top: max(4.65rem, calc(env(safe-area-inset-top) + 4rem));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.92rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--cwsj-deep);
+  max-width: 90vw;
+  white-space: nowrap;
+}
+
+.walk-floor-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+  flex-shrink: 0;
+}
+
+.walk-stair-banner {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: 5.2rem;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 1.35rem;
+  width: min(84vw, 278px);
+  border: 1.5px solid rgba(16, 185, 129, 0.5);
+  animation: popUpRight 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .walk-stair-banner {
+    right: max(1.35rem, env(safe-area-inset-right));
+    bottom: 1.55rem;
+    width: 288px;
+  }
+}
+
+.walk-stair-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.walk-stair-badge {
+  padding: 0.14rem 0.52rem;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.walk-stair-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink-900);
+}
+
+.walk-stair-floor {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-500);
+}
+
+.walk-stair-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.walk-stair-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 52px;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.95rem;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  transition: transform 0.14s ease, filter 0.18s ease, opacity 0.2s ease;
+}
+
+.walk-stair-btn small {
+  font-size: 0.65rem;
+  font-weight: 600;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+.walk-stair-btn.up {
+  background: linear-gradient(135deg, #10b981, #0d9488);
+  box-shadow: 0 6px 14px -4px rgba(16, 185, 129, 0.52);
+}
+
+.walk-stair-btn.down {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  box-shadow: 0 6px 14px -4px rgba(37, 99, 235, 0.45);
+}
+
+.walk-stair-btn:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+.walk-stair-btn:disabled {
+  background: rgba(148, 163, 184, 0.24);
+  color: var(--ink-500);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+@keyframes popUpRight {
+  from { opacity: 0; transform: translateY(14px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @keyframes popUp {
   from { opacity: 0; transform: translate(-50%, 14px) scale(0.95); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
