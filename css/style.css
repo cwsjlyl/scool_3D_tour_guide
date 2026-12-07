@@ -688,22 +688,138 @@ button {
   box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.5);
 }
 
-.walk-floor-pill {
+.walk-top-stack {
   position: fixed;
   top: max(4.65rem, calc(env(safe-area-inset-top) + 4rem));
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  pointer-events: none;
+  max-width: 92vw;
+}
+
+.walk-floor-pill {
   pointer-events: none;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.4rem 0.92rem;
+  padding: 0.38rem 0.9rem;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   color: var(--cwsj-deep);
   max-width: 90vw;
   white-space: nowrap;
+}
+
+.walk-quest-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.8rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #92400e;
+  border: 1.5px solid rgba(245, 158, 11, 0.4);
+  background: rgba(255, 251, 235, 0.88);
+  transition: transform 0.14s ease, background-color 0.18s ease;
+}
+.walk-quest-chip:hover {
+  transform: translateY(-1px);
+  background: #fef3c7;
+}
+.walk-quest-chip.complete {
+  color: #065f46;
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(236, 253, 245, 0.9);
+}
+
+.walk-minimap-card {
+  display: none;
+  position: fixed;
+  top: max(4.85rem, calc(env(safe-area-inset-top) + 4.1rem));
+  right: max(1rem, env(safe-area-inset-right));
+  pointer-events: none;
+  padding: 0.45rem 0.55rem 0.5rem;
+  border-radius: 1.05rem;
+  width: 170px;
+}
+
+@media (min-width: 640px) {
+  .walk-minimap-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+  }
+}
+
+.minimap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--cwsj-deep);
+}
+.minimap-legend {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: var(--ink-500);
+}
+.walk-minimap-canvas {
+  width: 152px;
+  height: 92px;
+  border-radius: 0.65rem;
+  background: rgba(15, 23, 42, 0.06);
+  display: block;
+}
+
+.walk-action-bar {
+  position: fixed;
+  right: max(0.85rem, env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.35rem;
+  border-radius: 1.15rem;
+}
+
+.walk-act-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 0.85rem;
+  color: var(--ink-700);
+  font-size: 1rem;
+  line-height: 1;
+  transition: transform 0.14s ease, background-color 0.18s ease, color 0.18s ease;
+}
+.walk-act-btn small {
+  margin-top: 0.18rem;
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+.walk-act-btn:hover {
+  background: rgba(46, 139, 111, 0.12);
+}
+.walk-act-btn:active {
+  transform: scale(0.92);
+}
+.walk-act-btn.active {
+  background: linear-gradient(135deg, #10b981, #0d9488);
+  color: #ffffff;
+  box-shadow: 0 6px 14px -4px rgba(16, 185, 129, 0.52);
 }
 
 .walk-floor-dot {

@@ -185,13 +185,48 @@
       <div class="walk-hint-chip">搖桿・點地行走・左右樓梯上落</div>
     </div>
 
-    <!-- 右下／中上：漫遊目前樓層提示徽章 -->
-    <div id="walk-floor-pill" class="walk-floor-pill glass-panel">
-      <span class="walk-floor-dot"></span>
-      <span id="walk-floor-text">目前樓層：G/F 地下・可往左右樓梯上落</span>
+    <!-- 右下／中上：漫遊目前樓層提示徽章 ＋ 尋寶目標導引 -->
+    <div class="walk-top-stack">
+      <div id="walk-floor-pill" class="walk-floor-pill glass-panel">
+        <span class="walk-floor-dot"></span>
+        <span id="walk-floor-text">目前樓層：G/F 地下・可往左右樓梯上落</span>
+      </div>
+      <button id="walk-quest-chip" type="button" class="walk-quest-chip glass-panel hidden" title="點擊飛往此未集章學科用室">
+        <span>🧭</span>
+        <span id="walk-quest-text">下一個印章：特大有蓋操場 (G/F)</span>
+      </button>
     </div>
 
-    <!-- 左右樓梯上落互動卡片（走到每層左右紅圈樓梯自動浮現，支援天台／地下邊界鎖定） -->
+    <!-- 右上角（漫遊模式專用）：即時樓層雷達小地圖（顯示樓梯、未集章金點與學生朝向） -->
+    <div id="walk-minimap-card" class="walk-minimap-card glass-panel" aria-label="校園漫遊小地圖">
+      <div class="minimap-head">
+        <span id="minimap-floor-tag">G/F 雷達</span>
+        <span class="minimap-legend">🟢樓梯 ⭐集章</span>
+      </div>
+      <canvas id="walk-minimap-canvas" width="152" height="92" class="walk-minimap-canvas"></canvas>
+    </div>
+
+    <!-- 右側（漫遊模式專用）：資深玩家快捷動作列（加速跑、近鏡切換、揮手、歡呼跳躍） -->
+    <div class="walk-action-bar glass-panel" aria-label="學生互動動作列">
+      <button id="btn-walk-sprint" type="button" class="walk-act-btn" title="切換加速奔跑 (Shift)" aria-pressed="false">
+        <span>🏃</span>
+        <small>加速</small>
+      </button>
+      <button id="btn-walk-cam" type="button" class="walk-act-btn" title="切換近鏡／鳥瞰視角 (V)" aria-pressed="false">
+        <span>📷</span>
+        <small id="walk-cam-label">近鏡</small>
+      </button>
+      <button id="btn-emote-wave" type="button" class="walk-act-btn" title="向大家揮手打招呼">
+        <span>👋</span>
+        <small>招呼</small>
+      </button>
+      <button id="btn-emote-jump" type="button" class="walk-act-btn" title="開心歡呼跳躍">
+        <span>🎉</span>
+        <small>跳躍</small>
+      </button>
+    </div>
+
+    <!-- 左右樓梯上落互動卡片（走到每層左右綠圈樓梯自動浮現，支援天台／地下邊界鎖定） -->
     <div id="walk-stair-banner" class="walk-stair-banner glass-panel-strong hidden" role="region" aria-label="樓梯上落控制">
       <div class="walk-stair-header">
         <span class="walk-stair-badge">🪜 樓梯間</span>

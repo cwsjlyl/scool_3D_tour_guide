@@ -25,6 +25,9 @@ export class CampusUIController {
     onToggleWalkMode,
     onJoystickMove,
     onClimbStairs,
+    onToggleSprint,
+    onToggleWalkCam,
+    onPlayEmote,
   }) {
     this.campusData = campusData;
     this.onSelectFloor = onSelectFloor;
@@ -35,6 +38,9 @@ export class CampusUIController {
     this.onToggleWalkMode = onToggleWalkMode || (() => {});
     this.onJoystickMove = onJoystickMove || (() => {});
     this.onClimbStairs = onClimbStairs || (() => {});
+    this.onToggleSprint = onToggleSprint || (() => {});
+    this.onToggleWalkCam = onToggleWalkCam || (() => {});
+    this.onPlayEmote = onPlayEmote || (() => {});
 
     this.currentRoom = null;
     this.galleryIndex = 0;
@@ -44,8 +50,11 @@ export class CampusUIController {
     this.toastTimer = null;
 
     this.walkModeActive = false;
+    this.sprintActive = false;
+    this.walkCamMode = 'overview';
     this.studentNearbyRoom = null;
     this.studentStairInfo = null;
+    this.nextQuestRoom = null;
 
     // 校園尋寶集章模式狀態（自動讀取 8 個學科小遊戲用室並持久化至 localStorage）
     this.stampRooms = this.campusData.rooms.filter((r) => Boolean(r.game));
@@ -63,6 +72,7 @@ export class CampusUIController {
     this._cacheElements();
     this._renderFloorButtons();
     this._updateStampBadge();
+    this._updateQuestGuide();
     this._bindEvents();
     this._bindVirtualJoystick();
     this._armBgmAutoStart();
@@ -87,6 +97,15 @@ export class CampusUIController {
       walkJoystickKnob: document.getElementById('walk-joystick-knob'),
       walkFloorPill: document.getElementById('walk-floor-pill'),
       walkFloorText: document.getElementById('walk-floor-text'),
+      walkQuestChip: document.getElementById('walk-quest-chip'),
+      walkQuestText: document.getElementById('walk-quest-text'),
+      minimapFloorTag: document.getElementById('minimap-floor-tag'),
+      minimapCanvas: document.getElementById('walk-minimap-canvas'),
+      btnWalkSprint: document.getElementById('btn-walk-sprint'),
+      btnWalkCam: document.getElementById('btn-walk-cam'),
+      walkCamLabel: document.getElementById('walk-cam-label'),
+      btnEmoteWave: document.getElementById('btn-emote-wave'),
+      btnEmoteJump: document.getElementById('btn-emote-jump'),
       walkStairBanner: document.getElementById('walk-stair-banner'),
       walkStairTitle: document.getElementById('walk-stair-title'),
       walkStairFloor: document.getElementById('walk-stair-floor'),
@@ -895,6 +914,7 @@ export class CampusUIController {
     this.collectedStamps.add(room.id);
     this._saveStamps();
     this._updateStampBadge(true);
+    this._updateQuestGuide();
     this._playStampChime(this.collectedStamps.size >= this.stampRooms.length);
 
     const total = this.stampRooms.length;
@@ -944,6 +964,7 @@ export class CampusUIController {
     this.collectedStamps.clear();
     this._saveStamps();
     this._updateStampBadge(false);
+    this._updateQuestGuide();
     this._renderStampGrid();
     this.showToast('已重設校園集章紀錄，歡迎重新尋寶！');
   }
@@ -1016,6 +1037,125 @@ export class CampusUIController {
   }
 
   /* ==========================================================================
+     7C. 資深玩家漫遊增強系統（即時小地圖雷達、尋寶導引、加速跑、近鏡切換）
+     ========================================================================== */
+  _updateQuestGuide() {
+    if (!this.el.walkQuestChip || !this.el.walkQuestText) return;
+    const nextRoom = this.stampRooms.find((r) => !this.collectedStamps.has(r.id)) || null;
+    this.nextQuestRoom = nextRoom;
+    this.el.walkQuestChip.classList.remove('hidden');
+
+    if (!nextRoom) {
+      this.el.walkQuestChip.classList.add('complete');
+      this.el.walkQuestText.textContent = '🏆 已集齊 8/8 印章・彩雲小小校園大使！';
+    } else {
+      this.el.walkQuestChip.classList.remove('complete');
+      const floor = this.campusData.floors.find((f) => f.id === nextRoom.floorId);
+      this.el.walkQuestText.textContent = `下一個未集章：${nextRoom.name}（${floor?.label || nextRoom.floorId}）點擊前往`;
+    }
+  }
+
+  setSprintUI(active) {
+    this.sprintActive = Boolean(active);
+    if (this.el.btnWalkSprint) {
+      this.el.btnWalkSprint.classList.toggle('active', this.sprintActive);
+      this.el.btnWalkSprint.setAttribute('aria-pressed', String(this.sprintActive));
+    }
+  }
+
+  setWalkCamUI(mode) {
+    this.walkCamMode = mode;
+    const isClose = mode === 'close';
+    if (this.el.btnWalkCam) {
+      this.el.btnWalkCam.classList.toggle('active', isClose);
+      this.el.btnWalkCam.setAttribute('aria-pressed', String(isClose));
+    }
+    if (this.el.walkCamLabel) {
+      this.el.walkCamLabel.textContent = isClose ? '鳥瞰' : '近鏡';
+    }
+  }
+
+  renderMinimap({ x, z, yaw, floorId }) {
+    const canvas = this.el.minimapCanvas;
+    if (!canvas || !this.walkModeActive) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (this.el.minimapFloorTag) {
+      this.el.minimapFloorTag.textContent = floorId === 'ROOF' ? '天台雷達' : `${floorId} 雷達`;
+    }
+
+    // 座標對應：x ∈ [-18, 20]（G/F 擴大至 [-28, 22]），z ∈ [-10, 16]
+    const minX = floorId === 'GF' ? -28 : -16.5;
+    const maxX = floorId === 'GF' ? 22 : 19.5;
+    const minZ = -9.5;
+    const maxZ = floorId === 'GF' ? 16 : 8.5;
+    const toPx = (wx) => ((wx - minX) / (maxX - minX)) * (w - 12) + 6;
+    const toPy = (wz) => ((wz - minZ) / (maxZ - minZ)) * (h - 12) + 6;
+
+    // 1. 繪製主走廊與當層用室輪廓
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
+    ctx.fillRect(toPx(-15), toPy(-0.2), toPx(18.5) - toPx(-15), toPy(1.65) - toPy(-0.2));
+
+    const floorRooms = this.campusData.rooms.filter((r) => r.floorId === floorId);
+    for (const room of floorRooms) {
+      const b = room.bounds;
+      const rx = toPx(b.x - b.w / 2);
+      const ry = toPy(b.z - b.d / 2);
+      const rw = Math.max(4, toPx(b.x + b.w / 2) - rx);
+      const rh = Math.max(4, toPy(b.z + b.d / 2) - ry);
+      ctx.fillStyle = room.game ? 'rgba(245, 158, 11, 0.28)' : 'rgba(46, 139, 111, 0.22)';
+      ctx.strokeStyle = 'rgba(26, 77, 62, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeRect(rx, ry, rw, rh);
+
+      // 未集章之學科小遊戲房間標上醒目金色星點
+      if (room.game && !this.collectedStamps.has(room.id)) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(toPx(b.x), toPy(b.z), 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 2. 繪製左右樓梯綠色標記（ST 2 與 ST 1）
+    const stairs =
+      floorId === 'ROOF'
+        ? [[-11.4, 0.4], [13.5, 0.5]]
+        : [[-13.67, -0.55], [16.55, -0.3]];
+    ctx.fillStyle = '#10b981';
+    for (const [sx, sz] of stairs) {
+      ctx.beginPath();
+      ctx.arc(toPx(sx), toPy(sz), 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. 繪製男學生即時位置與方向箭頭
+    const px = toPx(x);
+    const py = toPy(z);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-yaw + Math.PI);
+    ctx.fillStyle = '#0f766e';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(4.5, 4.5);
+    ctx.lineTo(0, 2);
+    ctx.lineTo(-4.5, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ==========================================================================
      8. 事件繫結
      ========================================================================== */
   _bindEvents() {
@@ -1028,6 +1168,27 @@ export class CampusUIController {
           this.onSelectRoom(this.studentNearbyRoom.id);
         }
       });
+    }
+    if (this.el.walkQuestChip) {
+      this.el.walkQuestChip.addEventListener('click', () => {
+        if (this.nextQuestRoom) {
+          this.onSelectRoom(this.nextQuestRoom.id);
+        } else {
+          this.openStampModal();
+        }
+      });
+    }
+    if (this.el.btnWalkSprint) {
+      this.el.btnWalkSprint.addEventListener('click', () => this.onToggleSprint());
+    }
+    if (this.el.btnWalkCam) {
+      this.el.btnWalkCam.addEventListener('click', () => this.onToggleWalkCam());
+    }
+    if (this.el.btnEmoteWave) {
+      this.el.btnEmoteWave.addEventListener('click', () => this.onPlayEmote('wave'));
+    }
+    if (this.el.btnEmoteJump) {
+      this.el.btnEmoteJump.addEventListener('click', () => this.onPlayEmote('jump'));
     }
     if (this.el.btnStairUp) {
       this.el.btnStairUp.addEventListener('click', () => this.onClimbStairs(1));

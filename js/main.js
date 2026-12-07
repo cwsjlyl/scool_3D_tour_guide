@@ -39,6 +39,22 @@ async function bootstrap() {
       onClimbStairs: (delta) => {
         if (appState.sceneManager) appState.sceneManager.climbStairs(delta);
       },
+      onToggleSprint: () => {
+        const next = !appState.ui.sprintActive;
+        appState.ui.setSprintUI(next);
+        appState.sceneManager?.setSprintMode(next);
+        appState.ui.showToast(next ? '🏃 已開啟加速奔跑模式！' : '🚶 已切換回輕鬆散步速度');
+      },
+      onToggleWalkCam: () => {
+        if (!appState.sceneManager) return;
+        const mode = appState.sceneManager.toggleWalkCameraMode();
+        appState.ui.setWalkCamUI(mode);
+        appState.ui.showToast(mode === 'close' ? '📷 已切換為第三人稱近距離視角' : '🔭 已切換回高空鳥瞰漫遊視角');
+      },
+      onPlayEmote: (type) => {
+        appState.sceneManager?.playStudentEmote(type);
+        appState.ui.showToast(type === 'wave' ? '👋 彩雲小同學向大家揮手問好！' : '🎉 彩雲小同學開心地歡呼跳躍！', 1800);
+      },
     });
     appState.ui = ui;
 
@@ -61,6 +77,7 @@ async function bootstrap() {
       },
       onStudentStairChange: (stairInfo) => ui.setStudentStairZone(stairInfo),
       onStudentFloorChange: (floorId) => handleStudentFloorChanged(floorId),
+      onStudentMove: (posInfo) => ui.renderMinimap(posInfo),
       onToast: (msg) => ui.showToast(msg),
       // 【極速首屏】Phase 1 完成立即隱藏 Loading 並直接進入 3D 互動，不顯示開屏簡介彈窗！
       onPhase1Ready: (manager) => {
@@ -221,12 +238,16 @@ function bindLifecycleEvents() {
     if (appState.isUpdatingHash) return;
     applyHashState(parseHashState());
   });
-  // 桌面快捷鍵：M 切換柔和背景音樂、R 重設全景視角
+  // 桌面快捷鍵：M 切換柔和背景音樂、V 切換近鏡／鳥瞰、R 重設全景視角
   window.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === 'KeyM') {
       appState.ui?.toggleBgm();
+    } else if (e.code === 'KeyV' && appState.isWalkMode && appState.sceneManager) {
+      const mode = appState.sceneManager.toggleWalkCameraMode();
+      appState.ui?.setWalkCamUI(mode);
+      appState.ui?.showToast(mode === 'close' ? '📷 已切換為第三人稱近距離視角' : '🔭 已切換回高空鳥瞰漫遊視角');
     } else if (e.code === 'KeyR' && !appState.isWalkMode) {
       handleResetView();
     }
