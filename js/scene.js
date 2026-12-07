@@ -274,7 +274,7 @@ export class CampusSceneManager {
 
   /**
    * 【畫質升級 1】零網路下載程式化 PMREM 環境反射貼圖（IBL）
-   * 賦予玻璃窗、金屬欄杆、水樽與 1,100+ 三角錐雕塑男學生逼真的高光與環境漫反射層次！
+   * 賦予玻璃窗、金屬欄杆、水樽與 1,000+ 微件柔滑男學生逼真的高光與環境漫反射層次！
    */
   _setupProceduralEnvironment() {
     if (!this.renderer || !this.scene) return;
@@ -652,18 +652,21 @@ export class CampusSceneManager {
       const isHallFloor = floorId === '1F';
       const b = new PartBuilder();
 
-      // 樓板、外凸腰線與貫通左右樓梯（ST 2 ↔ ST 1）之主走廊底板
+      // 樓板、外凸腰線與加闊貫通左右樓梯（ST 2 ↔ ST 1，z ∈ [-2.02, +1.70]）之主走廊底板
       b.addBox(23.94, 0.24, 4.65, { pos: [-3.03, 0.12, 3.9], color: 0xeef2f0 });
       b.addBox(24.24, 0.12, 4.92, { pos: [-3.03, 0.12, 3.9], color: 0xffffff });
-      b.addBox(33.6, 0.22, 1.88, { pos: [1.8, 0.11, 0.75], color: 0xf4f0e8 });
+      b.addBox(33.6, 0.22, 3.72, { pos: [1.8, 0.11, -0.16], color: 0xf4f0e8 });
+      if (!isGround && !isHallFloor) {
+        b.addBox(17.6, 0.12, 0.18, { pos: [-3.7, 0.12, -2.02], color: 0xffffff });
+      }
 
       if (isGround || isHallFloor) {
         b.addBox(17.34, 0.24, 8.2, { pos: [-3.67, 0.12, -4.0], color: 0xeef2f0 });
         b.addBox(17.56, 0.12, 8.42, { pos: [-3.67, 0.12, -4.0], color: 0xffffff });
       }
 
-      b.addBox(9.75, 0.24, 8.05, { pos: [9.85, 0.12, -4.08], color: 0xeef2f0 });
-      b.addBox(10.02, 0.12, 8.3, { pos: [9.85, 0.12, -4.08], color: 0xffffff });
+      b.addBox(9.75, 0.24, 6.08, { pos: [9.85, 0.12, -5.06], color: 0xeef2f0 });
+      b.addBox(10.02, 0.12, 6.26, { pos: [9.85, 0.12, -5.06], color: 0xffffff });
       b.addBox(3.92, 0.24, 7.95, { pos: [16.65, 0.12, -4.15], color: 0xeef2f0 });
 
       if (!isGround) {
@@ -673,27 +676,27 @@ export class CampusSceneManager {
         b.addBox(1.85, 0.2, 5.4, { pos: [13.34, 0.1, 4.45], color: 0xf4f5f4 });
       }
 
-      // 主結構端牆、左右開敞式多級樓梯（對應附圖紅圈：西翼 ST 2 與東翼 ST 1）、後翼洗手間及承重柱
+      // 主結構端牆、左右開敞式多級樓梯（ST 2 與 ST 1 完全收於加闊走廊線內，絕不突出建築物外！）、後翼洗手間及承重柱
       b.addBox(0.32, floorH, 4.75, { pos: [-14.96, floorH / 2, 3.9], color: 0xf8faf9 });
 
-      // 左側樓梯（ST 2，轉向 90° 朝東向主走廊敞開，對應附圖 3 綠圈！）
-      b.addBox(2.66, 0.24, 3.55, { pos: [-13.67, 0.12, -0.55], color: 0xeef2f0 });
+      // 左側樓梯（ST 2，z ∈ [-1.975, +1.075]，朝東向加闊主走廊敞開，與走廊北緣完全齊平！）
+      b.addBox(2.66, 0.24, 3.12, { pos: [-13.67, 0.12, -0.45], color: 0xeef2f0 });
       addStaircaseFlight(b, {
         x: -13.67,
-        z: -0.55,
+        z: -0.45,
         w: 2.52,
-        d: 3.25,
+        d: 3.05,
         floorH,
         hasUpper: true,
         openDir: 'east',
       });
 
-      // 右側後翼洗手間核心（z = -8.08 ~ -2.08）＋右側樓梯（ST 1，轉向 90° 朝西向走廊敞開，對應附圖 2 綠圈！）
+      // 右側後翼洗手間核心（z = -8.08 ~ -2.08）＋右側樓梯（ST 1，z ∈ [-1.85, +1.35]，朝西向加闊走廊敞開！）
       b.addBox(3.85, floorH, 6.0, { pos: [16.65, floorH / 2, -5.08], color: 0xf6f8f9 });
-      b.addBox(3.85, 0.24, 3.55, { pos: [16.65, 0.12, -0.3], color: 0xeef2f0 });
+      b.addBox(3.85, 0.24, 3.3, { pos: [16.65, 0.12, -0.25], color: 0xeef2f0 });
       addStaircaseFlight(b, {
         x: 16.55,
-        z: -0.3,
+        z: -0.25,
         w: 3.55,
         d: 3.2,
         floorH,
@@ -702,7 +705,7 @@ export class CampusSceneManager {
       });
 
       b.addBox(2.66, floorH, 4.65, { pos: [7.61, floorH / 2, 3.9], color: 0xf8faf9 });
-      b.addBox(0.28, floorH, 8.0, { pos: [5.0, floorH / 2, -4.08], color: 0xf7f9fa });
+      b.addBox(0.28, floorH, 6.12, { pos: [5.0, floorH / 2, -5.02], color: 0xf7f9fa });
 
       const bayStart = -15.0;
       const bayW = 2.66;
@@ -980,13 +983,13 @@ export class CampusSceneManager {
     const bayW = 2.66;
 
     // 樓梯塔 ST 2 西向深灰百葉窗 + ST 1 東向樓梯與洗手間高窗
-    b.addBox(0.14, floorH * 0.45, 1.65, { pos: [-15.02, floorH * 0.54, -0.55], color: 0x5c7c91, bucket: 'glass' });
-    b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 + floorH * 0.24, -0.55], color: 0xffffff });
-    b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 - floorH * 0.24, -0.55], color: 0xffffff });
+    b.addBox(0.14, floorH * 0.45, 1.65, { pos: [-15.02, floorH * 0.54, -0.45], color: 0x5c7c91, bucket: 'glass' });
+    b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 + floorH * 0.24, -0.45], color: 0xffffff });
+    b.addBox(0.2, 0.08, 1.78, { pos: [-15.02, floorH * 0.54 - floorH * 0.24, -0.45], color: 0xffffff });
     [-0.18, 0.04, 0.24].forEach((oy) => {
-      b.addBox(0.16, 0.045, 1.6, { pos: [-15.04, floorH * 0.54 + oy, -0.55], color: 0x3b4852, bucket: 'metal' });
+      b.addBox(0.16, 0.045, 1.6, { pos: [-15.04, floorH * 0.54 + oy, -0.45], color: 0x3b4852, bucket: 'metal' });
     });
-    b.addBox(0.14, floorH * 0.38, 1.75, { pos: [18.58, floorH * 0.58, -0.3], color: 0x6ba7c9, bucket: 'glass' });
+    b.addBox(0.14, floorH * 0.38, 1.75, { pos: [18.58, floorH * 0.58, -0.25], color: 0x6ba7c9, bucket: 'glass' });
     b.addBox(0.14, floorH * 0.34, 1.9, { pos: [18.58, floorH * 0.62, -3.5], color: 0x6ba7c9, bucket: 'glass' });
     b.addBox(0.14, floorH * 0.34, 1.9, { pos: [18.58, floorH * 0.62, -6.2], color: 0x6ba7c9, bucket: 'glass' });
 
@@ -1063,10 +1066,10 @@ export class CampusSceneManager {
     }
     if (!isGround && !isHallFloor) {
       addCorridorRailing(b, {
-        xStart: -12.2,
-        xEnd: 4.9,
+        xStart: -12.38,
+        xEnd: 4.98,
         y: 0.12,
-        z: -0.05,
+        z: -1.96,
         accentColor: floorCfg?.accentColor
           ? new THREE.Color(floorCfg.accentColor).lerp(new THREE.Color(0xffffff), 0.62)
           : 0xcfe8d8,
@@ -1187,10 +1190,10 @@ export class CampusSceneManager {
           label: '西翼天台樓梯口 (ST 2)',
           minX: -12.35,
           maxX: -10.2,
-          minZ: -1.4,
-          maxZ: 1.5,
+          minZ: -1.8,
+          maxZ: 1.4,
           spawnX: -11.35,
-          spawnZ: 0.65,
+          spawnZ: -0.25,
           faceYaw: Math.PI / 2,
         },
         {
@@ -1198,10 +1201,10 @@ export class CampusSceneManager {
           label: '東翼天台樓梯口 (ST 1)',
           minX: 12.6,
           maxX: 14.45,
-          minZ: -1.2,
-          maxZ: 1.65,
+          minZ: -1.75,
+          maxZ: 1.55,
           spawnX: 13.5,
-          spawnZ: 0.72,
+          spawnZ: -0.15,
           faceYaw: -Math.PI / 2,
         },
       ];
@@ -1212,10 +1215,10 @@ export class CampusSceneManager {
         label: '西翼樓梯 (ST 2)',
         minX: -14.85,
         maxX: -12.22,
-        minZ: -2.1,
+        minZ: -1.95,
         maxZ: 1.05,
-        spawnX: -12.82,
-        spawnZ: 0.35,
+        spawnX: -12.75,
+        spawnZ: -0.25,
         faceYaw: Math.PI / 2,
       },
       {
@@ -1223,10 +1226,10 @@ export class CampusSceneManager {
         label: '東翼樓梯 (ST 1)',
         minX: 14.62,
         maxX: 18.25,
-        minZ: -1.85,
-        maxZ: 1.25,
-        spawnX: 15.32,
-        spawnZ: 0.45,
+        minZ: -1.82,
+        maxZ: 1.32,
+        spawnX: 15.25,
+        spawnZ: -0.15,
         faceYaw: -Math.PI / 2,
       },
     ];
@@ -1289,10 +1292,10 @@ export class CampusSceneManager {
         spawnPos = { x: 10.6, z: 8.6 };
         faceYaw = Math.PI;
       } else if (floorId === 'ROOF') {
-        spawnPos = { x: -11.35, z: 0.65 };
+        spawnPos = { x: -11.35, z: -0.25 };
         faceYaw = Math.PI / 2;
       } else {
-        spawnPos = { x: 2.0, z: 0.75 };
+        spawnPos = { x: 2.0, z: 0.15 };
         faceYaw = 0;
       }
     }
@@ -1426,8 +1429,8 @@ export class CampusSceneManager {
       // Store 實體建築核心與洗手間核心
       obstacles.push({ minX: 6.24, maxX: 8.98, minZ: 1.54, maxZ: 6.26 });
       obstacles.push({ minX: 14.68, maxX: 18.62, minZ: -8.1, maxZ: -2.02 });
-      // 分隔有蓋操場與正門大堂的實體結構牆（留出 z > 0.05 走廊通道！）
-      obstacles.push({ minX: 4.82, maxX: 5.18, minZ: -8.1, maxZ: -0.08 });
+      // 分隔有蓋操場與正門大堂的實體結構牆（留出 z > -1.96 加闊走廊通道！）
+      obstacles.push({ minX: 4.82, maxX: 5.18, minZ: -8.1, maxZ: -1.96 });
       // 校舍北外牆與西外牆
       obstacles.push({ minX: -12.5, maxX: 5.1, minZ: -8.25, maxZ: -7.85 });
       obstacles.push({ minX: -12.52, maxX: -12.16, minZ: -8.1, maxZ: -2.15 });
@@ -1440,21 +1443,21 @@ export class CampusSceneManager {
       // 綠色候車亭玻璃背板與東側白色機房牆
       obstacles.push({ minX: -10.9, maxX: -5.5, minZ: 14.08, maxZ: 14.42 });
       obstacles.push({ minX: 18.8, maxX: 22.35, minZ: 7.05, maxZ: 7.48 });
-      // 轉向後左右樓梯三面外牆（ST 2 朝東敞開、ST 1 朝西敞開！）
-      obstacles.push({ minX: -15.05, maxX: -12.35, minZ: -2.3, maxZ: -2.05 });
-      obstacles.push({ minX: -15.05, maxX: -12.48, minZ: 0.98, maxZ: 1.2 });
-      obstacles.push({ minX: -15.08, maxX: -14.8, minZ: -2.25, maxZ: 1.18 });
-      obstacles.push({ minX: 14.72, maxX: 18.45, minZ: -2.02, maxZ: -1.8 });
-      obstacles.push({ minX: 14.88, maxX: 18.45, minZ: 1.22, maxZ: 1.44 });
-      obstacles.push({ minX: 18.22, maxX: 18.55, minZ: -2.0, maxZ: 1.4 });
+      // 轉向後左右樓梯三面外牆（ST 2 朝東敞開、ST 1 朝西敞開，完全齊平於加闊走廊線內！）
+      obstacles.push({ minX: -15.05, maxX: -12.35, minZ: -2.08, maxZ: -1.88 });
+      obstacles.push({ minX: -15.05, maxX: -12.48, minZ: 0.96, maxZ: 1.16 });
+      obstacles.push({ minX: -15.08, maxX: -14.8, minZ: -2.05, maxZ: 1.15 });
+      obstacles.push({ minX: 14.72, maxX: 18.45, minZ: -1.98, maxZ: -1.78 });
+      obstacles.push({ minX: 14.88, maxX: 18.45, minZ: 1.24, maxZ: 1.44 });
+      obstacles.push({ minX: 18.22, maxX: 18.55, minZ: -1.95, maxZ: 1.42 });
     } else if (floorId === 'ROOF') {
-      // 天台可步行平臺（主樓天台、連廊、後翼天台）
+      // 天台可步行平臺（主樓天台、加闊連廊、後翼天台）
       walkable.push({ minX: -14.7, maxX: 8.72, minZ: 1.5, maxZ: 5.95 });
-      walkable.push({ minX: -12.25, maxX: 14.35, minZ: -0.15, maxZ: 1.72 });
+      walkable.push({ minX: -12.25, maxX: 14.35, minZ: -1.85, maxZ: 1.72 });
       walkable.push({ minX: 5.1, maxX: 14.35, minZ: -7.8, maxZ: 0.05 });
 
       // ST 2 樓梯屋仔與東翼高層建築
-      obstacles.push({ minX: -15.0, maxX: -12.35, minZ: -2.3, maxZ: 1.68 });
+      obstacles.push({ minX: -15.0, maxX: -12.35, minZ: -2.06, maxZ: 1.14 });
       obstacles.push({ minX: 14.25, maxX: 18.7, minZ: -4.5, maxZ: 7.4 });
       // 4 組太陽能光電板陣列
       [-10.4, -5.6, -0.8, 4.0].forEach((sx) => {
@@ -1463,34 +1466,34 @@ export class CampusSceneManager {
       // 後翼 4 組分體冷氣機
       obstacles.push({ minX: 6.72, maxX: 11.58, minZ: -3.54, maxZ: -2.86 });
     } else {
-      // 1/F–6/F：嚴格限制於真實建築樓板與走廊範圍內，絕不會懸空走出大廈外！
+      // 1/F–6/F：嚴格限制於真實建築樓板與加闊主走廊範圍內，絕不會懸空走出大廈外！
       walkable.push({ minX: -14.75, maxX: 8.8, minZ: 1.5, maxZ: 5.95 }); // 南主翼
-      walkable.push({ minX: -14.78, maxX: 18.25, minZ: -0.12, maxZ: 1.66 }); // 貫通主走廊
+      walkable.push({ minX: -14.78, maxX: 18.25, minZ: -1.86, maxZ: 1.66 }); // 加闊貫通主走廊（對齊北緣 z = -1.96 欄杆！）
       walkable.push({ minX: 5.1, maxX: 14.6, minZ: -7.85, maxZ: 0.08 }); // 北後翼
       walkable.push({ minX: 8.85, maxX: 14.42, minZ: 1.48, maxZ: 4.2 }); // 東連廊平台
       walkable.push({ minX: 12.48, maxX: 18.38, minZ: 1.5, maxZ: 7.05 }); // 東新翼＋走道
-      walkable.push({ minX: -14.78, maxX: -12.22, minZ: -2.05, maxZ: 1.1 }); // 西樓梯 ST2
-      walkable.push({ minX: 14.65, maxX: 18.22, minZ: -1.82, maxZ: 1.25 }); // 東樓梯 ST1
+      walkable.push({ minX: -14.78, maxX: -12.22, minZ: -1.92, maxZ: 1.05 }); // 西樓梯 ST2
+      walkable.push({ minX: 14.65, maxX: 18.22, minZ: -1.8, maxZ: 1.32 }); // 東樓梯 ST1
 
       if (floorId === '1F') {
-        // 1/F 專屬大禮堂樓板（2/F 以上此區為挑空平台，嚴禁走出走廊欄杆！）
+        // 1/F 專屬大禮堂樓板（2/F 以上此區為挑空平台，嚴禁走出 z = -1.96 走廊欄杆！）
         walkable.push({ minX: -12.15, maxX: 4.92, minZ: -7.85, maxZ: 0.12 });
       }
 
-      // 實體承重核心：Store 房、東洗手間、南北分隔牆與 07 室對開面向街矮牆欄杆！
+      // 實體承重核心：Store 房、東洗手間、北後翼西牆（至 z = -1.96）與 07 室對開面向街矮牆欄杆！
       obstacles.push({ minX: 6.24, maxX: 8.98, minZ: 1.58, maxZ: 6.24 });
       obstacles.push({ minX: 14.68, maxX: 18.62, minZ: -8.1, maxZ: -2.02 });
-      obstacles.push({ minX: 4.86, maxX: 5.14, minZ: -8.1, maxZ: -0.05 });
+      obstacles.push({ minX: 4.86, maxX: 5.14, minZ: -8.1, maxZ: -1.96 });
       obstacles.push({ minX: 12.34, maxX: 12.54, minZ: 4.2, maxZ: 7.15 }); // 07 室對開西向街邊矮牆欄杆
       obstacles.push({ minX: 12.4, maxX: 14.4, minZ: 6.98, maxZ: 7.18 }); // 07 室對開南向街邊矮牆欄杆
 
       // 轉向後左右樓梯間三面外牆（ST 2 朝東敞開、ST 1 朝西敞開！）
-      obstacles.push({ minX: -15.05, maxX: -12.35, minZ: -2.3, maxZ: -2.05 });
-      obstacles.push({ minX: -15.05, maxX: -12.48, minZ: 0.98, maxZ: 1.2 });
-      obstacles.push({ minX: -15.08, maxX: -14.8, minZ: -2.25, maxZ: 1.18 });
-      obstacles.push({ minX: 14.72, maxX: 18.45, minZ: -2.02, maxZ: -1.8 });
-      obstacles.push({ minX: 14.88, maxX: 18.45, minZ: 1.22, maxZ: 1.44 });
-      obstacles.push({ minX: 18.22, maxX: 18.55, minZ: -2.0, maxZ: 1.4 });
+      obstacles.push({ minX: -15.05, maxX: -12.35, minZ: -2.08, maxZ: -1.88 });
+      obstacles.push({ minX: -15.05, maxX: -12.48, minZ: 0.96, maxZ: 1.16 });
+      obstacles.push({ minX: -15.08, maxX: -14.8, minZ: -2.05, maxZ: 1.15 });
+      obstacles.push({ minX: 14.72, maxX: 18.45, minZ: -1.98, maxZ: -1.78 });
+      obstacles.push({ minX: 14.88, maxX: 18.45, minZ: 1.24, maxZ: 1.44 });
+      obstacles.push({ minX: 18.22, maxX: 18.55, minZ: -1.95, maxZ: 1.42 });
     }
 
     // 為該層所有封閉用室自動生成「實體隔間牆＋寬敞門口通道」物理碰撞盒！

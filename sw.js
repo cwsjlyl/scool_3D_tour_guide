@@ -8,7 +8,7 @@
  * 2. Three.js 固定版號 CDN 與用室 WebP 實景相片：Cache-First，離線也可順暢瀏覽。
  */
 
-const CACHE_VERSION = 'cwsj-3d-tour-v4';
+const CACHE_VERSION = 'cwsj-3d-tour-v5';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const MEDIA_CACHE = `${CACHE_VERSION}-media`;
 

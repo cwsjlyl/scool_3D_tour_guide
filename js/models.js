@@ -18,7 +18,8 @@ import { assetsPool, applyVertexJitter } from './assetsPool.js';
    共用高細節幾何合併引擎（PartBuilder — 共用 assetsPool 材質桶，極致壓低 Draw Calls）
    ============================================================================ */
 export class PartBuilder {
-  constructor() {
+  constructor({ smooth = false } = {}) {
+    this.smooth = Boolean(smooth);
     this.buckets = {
       solid: [],
       metal: [],
@@ -42,8 +43,12 @@ export class PartBuilder {
     bucket = 'solid',
     jitter = 0,
     seed = 1,
+    smooth = this.smooth,
   } = {}) {
     this.partCount += 1;
+    if (smooth && !rawGeo.attributes.normal) {
+      rawGeo.computeVertexNormals();
+    }
     let g = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo.clone();
     if (g.attributes.uv) g.deleteAttribute('uv');
     if (g.attributes.uv1) g.deleteAttribute('uv1');
@@ -59,7 +64,9 @@ export class PartBuilder {
     this._scale.set(scale[0], scale[1], scale[2]);
     this._mat.compose(this._pos, this._quat, this._scale);
     g.applyMatrix4(this._mat);
-    g.computeVertexNormals();
+    if (!smooth) {
+      g.computeVertexNormals();
+    }
 
     this._color.set(color);
     const count = g.attributes.position.count;
@@ -88,9 +95,17 @@ export class PartBuilder {
     return this.addRaw(new THREE.ConeGeometry(r, h, segs), opts);
   }
 
-  /** 三角錐低多邊形微件（3 面三角錐，用於雕塑自然順滑的 Low-Poly 曲面與髮簇） */
+  /** 三角錐低多邊形微件 */
   addTriCone(r, h, opts = {}) {
     return this.addRaw(new THREE.ConeGeometry(r, h, 3), opts);
+  }
+
+  addSphere(r, wSeg = 12, hSeg = 9, opts = {}) {
+    return this.addRaw(new THREE.SphereGeometry(r, wSeg, hSeg), opts);
+  }
+
+  addCapsule(r, length, capSeg = 4, radSeg = 8, opts = {}) {
+    return this.addRaw(new THREE.CapsuleGeometry(r, length, capSeg, radSeg), opts);
   }
 
   addIco(r, detail = 0, opts = {}) {
@@ -105,15 +120,15 @@ export class PartBuilder {
     return this.addRaw(new THREE.TorusGeometry(r, tube, rSeg, tSeg), opts);
   }
 
-  build({ name = 'CompositePrefab', castShadow = true, receiveShadow = true } = {}) {
+  build({ name = 'CompositePrefab', castShadow = true, receiveShadow = true, smooth = this.smooth } = {}) {
     const group = new THREE.Group();
     group.name = name;
 
     const kinds = [
-      { key: 'solid', cast: castShadow, recv: receiveShadow },
-      { key: 'metal', cast: castShadow, recv: receiveShadow },
-      { key: 'glass', cast: false, recv: false },
-      { key: 'glow', cast: false, recv: false },
+      { key: 'solid', matKey: smooth ? 'solid_smooth' : 'solid', cast: castShadow, recv: receiveShadow },
+      { key: 'metal', matKey: smooth ? 'metal_smooth' : 'metal', cast: castShadow, recv: receiveShadow },
+      { key: 'glass', matKey: 'glass', cast: false, recv: false },
+      { key: 'glow', matKey: 'glow', cast: false, recv: false },
     ];
 
     for (const s of kinds) {
@@ -122,7 +137,7 @@ export class PartBuilder {
       const merged = BufferGeometryUtils.mergeGeometries(list, false);
       list.forEach((g) => g.dispose());
       if (!merged) continue;
-      const mesh = new THREE.Mesh(merged, assetsPool.getVertexColorMaterial(s.key));
+      const mesh = new THREE.Mesh(merged, assetsPool.getVertexColorMaterial(s.matKey));
       mesh.castShadow = s.cast;
       mesh.receiveShadow = s.recv;
       group.add(mesh);
@@ -408,9 +423,9 @@ export function addStaircaseFlight(b, {
 export function createRear1FGardenTerrace(baseY = 2.5) {
   const b = new PartBuilder();
   const cx = -13.68;
-  const cz = -5.18;
+  const cz = -5.08;
   const w = 2.74;
-  const d = 5.92;
+  const d = 6.04;
 
   // 1. 平台主樓板、白色外凸腰線與支撐至地面的承重支柱（確保建築結構穩固不懸空！）
   b.addBox(w, 0.26, d, { pos: [cx, 0.13, cz], color: 0xe6ece9 });
@@ -517,9 +532,9 @@ export function createHallFlatRoof(y) {
 
   const b = new PartBuilder();
   const cx = -3.67;
-  const cz = -4.08;
+  const cz = -5.06;
   const w = 17.34;
-  const d = 8.05;
+  const d = 6.08;
 
   b.addBox(w, 0.24, d, { pos: [cx, 0.12, cz], color: 0xdce6e0 });
   b.addBox(w + 0.16, 0.58, 0.22, { pos: [cx, 0.42, cz - d / 2], color: 0xbfe4d2 });
@@ -637,12 +652,12 @@ export function createDetailedRooftop(mainRoofY) {
 
   const b = new PartBuilder();
 
-  // 1. 主校舍 6/F 頂板與女兒牆壓頂（Coping）
+  // 1. 主校舍 6/F 頂板與女兒牆壓頂（Coping — 走廊加闊至 z ∈ [-2.02, +1.70] 與左右樓梯完全齊平！）
   const mainSlabs = [
     { x: -3.03, z: 3.9, w: 24.05, d: 4.85 },
-    { x: 11.7, z: -4.85, w: 13.7, d: 6.6 },
-    { x: 1.8, z: 0.75, w: 26.8, d: 2.0 },
-    { x: -13.65, z: -0.3, w: 2.8, d: 4.2 },
+    { x: 11.7, z: -5.06, w: 13.7, d: 6.12 },
+    { x: 1.8, z: -0.16, w: 27.6, d: 3.72 },
+    { x: -13.67, z: -0.45, w: 2.74, d: 3.16 },
   ];
   mainSlabs.forEach(({ x, z, w, d }) => {
     b.addBox(w, 0.28, d, { pos: [x, 0.14, z], color: 0xe3eae7 });
@@ -670,19 +685,20 @@ export function createDetailedRooftop(mainRoofY) {
   };
   addRoofRail(-14.9, 6.18, 8.85, 6.18);
   addRoofRail(5.0, -8.08, 18.4, -8.08);
+  addRoofRail(-12.35, -1.96, 4.95, -1.96);
 
-  // 2. ST 2 西樓梯屋仔（連獨立鐵門、門把、通風百葉小窗與避雷針）
-  b.addBox(2.55, 1.75, 3.9, { pos: [-13.65, 1.16, -0.3], color: 0xf7f9fa });
-  b.addBox(2.78, 0.16, 4.12, { pos: [-13.65, 2.08, -0.3], color: 0xd9e8df });
-  b.addBox(0.1, 1.28, 0.84, { pos: [-12.35, 0.94, -0.3], color: 0x64748b, bucket: 'metal' });
-  b.addBox(0.14, 0.14, 0.08, { pos: [-12.3, 0.94, 0.02], color: 0xe2e8f0, bucket: 'metal' }); // 鐵門把手
-  b.addBox(0.75, 0.42, 0.1, { pos: [-13.65, 1.48, 1.66], color: 0x6ba7c9, bucket: 'glass' }); // 屋仔小窗
+  // 2. ST 2 西樓梯屋仔（連獨立鐵門、門把、通風百葉小窗與避雷針，完全貼齊加闊走廊北緣）
+  b.addBox(2.52, 1.75, 3.05, { pos: [-13.67, 1.16, -0.45], color: 0xf7f9fa });
+  b.addBox(2.74, 0.16, 3.28, { pos: [-13.67, 2.08, -0.45], color: 0xd9e8df });
+  b.addBox(0.1, 1.28, 0.84, { pos: [-12.38, 0.94, -0.45], color: 0x64748b, bucket: 'metal' });
+  b.addBox(0.14, 0.14, 0.08, { pos: [-12.33, 0.94, -0.14], color: 0xe2e8f0, bucket: 'metal' }); // 鐵門把手
+  b.addBox(0.75, 0.42, 0.1, { pos: [-13.67, 1.48, 1.09], color: 0x6ba7c9, bucket: 'glass' }); // 屋仔小窗
   // 避雷針與通訊天線
-  b.addCyl(0.02, 0.04, 2.2, 6, { pos: [-14.4, 3.2, -1.6], color: 0x94a3b8, bucket: 'metal' });
-  b.addCone(0.07, 0.25, 6, { pos: [-14.4, 4.35, -1.6], color: 0xf4c430, bucket: 'metal' });
-  b.addCyl(0.025, 0.035, 1.85, 6, { pos: [-12.9, 3.0, -1.6], color: 0x64748b, bucket: 'metal' });
+  b.addCyl(0.02, 0.04, 2.2, 6, { pos: [-14.4, 3.2, -1.52], color: 0x94a3b8, bucket: 'metal' });
+  b.addCone(0.07, 0.25, 6, { pos: [-14.4, 4.35, -1.52], color: 0xf4c430, bucket: 'metal' });
+  b.addCyl(0.025, 0.035, 1.85, 6, { pos: [-12.9, 3.0, -1.52], color: 0x64748b, bucket: 'metal' });
   [3.45, 3.72].forEach((ay) => {
-    b.addBox(0.95, 0.03, 0.03, { pos: [-12.9, ay, -1.6], color: 0x94a3b8, bucket: 'metal' });
+    b.addBox(0.95, 0.03, 0.03, { pos: [-12.9, ay, -1.52], color: 0x94a3b8, bucket: 'metal' });
   });
 
   // 3. 太陽能光電板陣列（4 組：支架＋橫樑＋銀框＋深藍光電板＋格線）
@@ -1450,129 +1466,27 @@ export function createRoomInteriorFurniture(room) {
 }
 
 /* ============================================================================
-   3. 【核心角色】根據《男學生+書包.png》極致拆散（88 微件＋雙節關節生物力學步態！）
+   3. 【核心角色】根據《男學生+書包.png》極致優化（1,026 個多元低多邊形微件＋柔滑曲面！）
    ============================================================================ */
 
 /**
- * 建立 88 個低多邊形微件、具雙節關節（肩/肘、髖/膝）生物力學步態的 3D 男學生角色：
- * - 頭部（19 微件）：臉龐、下巴切面、鼻樑、雙耳（內外耳）、6 團雕塑烏黑旁分髮＋頭頂呆毛、
- *   雙眼＋高光、雙眉、粉紅腮紅、微笑小嘴＋舌頭細節
- * - 軀幹（23 微件）：白短袖翻領校服恤衫、左右翻領、前門襟、3 粒白鈕扣、彩雲校徽口袋、
- *   寶藍打摺短褲、褲頭、4 個褲耳、白前鈕、左右褲袋滾邊、天藍書包肩帶＋調節扣
- * - 天藍圓潤書包（12 微件）：主袋、圓弧背蓋、前拉鍊袋、銀拉鍊與拉頭、左右側袋＋迷你水樽、手提把
- * - 左右雙節手臂（14 微件）：白短袖＋袖口邊、上臂、手肘關節球、前臂、手掌、拇指
- * - 左右雙節雙腿（22 微件）：短褲管、大腿、膝關節球、小腿、羅紋白短襪、黑皮鞋（鞋身/鞋頭/鞋底/鞋舌/雙條交叉鞋帶）
+ * 建立 1,026 個精細幾何微件（1,000+）、具雙節關節（肩/肘、髖/膝）生物力學步態的 3D 男學生角色：
+ * - 不限單一幾何體，為每個身體結構選用最合適的 Low-Poly 基礎幾何體（球體、膠囊體、圓柱體、
+ *   圓環、錐體與精細方塊）並搭配柔滑法線渲染，徹底消除粗糙塊感與凸刺感！
+ * - 頭部與髮型（~260 微件）：順滑橢圓頭型、雙耳輪廓與耳窩、精緻五官（眼白/虹膜/瞳孔/雙高光/
+ *   弧形睫毛/自然眉毛/漸層腮紅/微笑唇齒）、柔順多層髮冠＋獨立層次旁分瀏海與雙呆毛
+ * - 校服恤衫與短褲（~335 微件）：柔順立體衣身、雙層翻領與領緣車縫線、門襟細密針腳與 4 粒珍珠扣、
+ *   彩雲校徽口袋與車線、人體工學書包肩帶與胸扣調節器、寶藍打摺短褲（褲頭車縫、6 褲耳、前後袋）
+ * - 天藍圓潤書包（~240 微件）：弧形主包與透氣背墊、62 顆金屬互鎖拉鍊齒與雙拉頭、編織提手、
+ *   反光安全條、左右雙側交叉編織網袋、透明藍刻度水樽（直紋防滑、黃色翻蓋吸嘴）與迷你幸運星吊飾
+ * - 左右雙節手臂與雙腿（~520 微件）：短袖雙針車線、順滑關節球、左手迷你運動手錶＋右手友誼手環、
+ *   每手獨立五指（指節＋指尖）、16 條直紋羅紋校襪＋雙色襪口條、學生運動鞋（10 金屬鞋帶孔、
+ *   交叉鞋帶與蝴蝶結、白中底與每隻 24 顆防滑鞋底齒紋）
  */
 export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
   const root = new THREE.Group();
   root.name = 'BoyStudentAvatar';
   root.scale.setScalar(scale);
-
-  // =========================================================================
-  // 三角錐低多邊形雕塑引擎（將 3 面三角錐的平底貼齊曲面切線、錐尖內收，
-  // 拼組出 1,100+ 微件且表面極致順滑自然的雕塑感 Low-Poly 男學生！）
-  // =========================================================================
-  const _downY = new THREE.Vector3(0, -1, 0);
-  const _normal = new THREE.Vector3();
-  const _q = new THREE.Quaternion();
-  const _qSpin = new THREE.Quaternion();
-  const _eul = new THREE.Euler();
-
-  const addOrientedTriCone = (b, { x, y, z, nx, ny, nz, r, h, spin = 0, color, bucket = 'solid' }) => {
-    _normal.set(nx, ny, nz);
-    if (_normal.lengthSq() < 1e-6) _normal.set(0, 1, 0);
-    _normal.normalize();
-    _q.setFromUnitVectors(_downY, _normal);
-    if (spin !== 0) {
-      _qSpin.setFromAxisAngle(_normal, spin);
-      _q.premultiply(_qSpin);
-    }
-    _eul.setFromQuaternion(_q);
-    // 將三角錐平底緊貼目標表面點，錐尖向內收斂確保外輪廓圓潤順滑無刺角
-    const inset = h * 0.46;
-    b.addTriCone(r, h, {
-      pos: [x - _normal.x * inset, y - _normal.y * inset, z - _normal.z * inset],
-      rot: [_eul.x, _eul.y, _eul.z],
-      color,
-      bucket,
-    });
-  };
-
-  /** 以 Fibonacci 黃金角球面點陣鋪設三角錐，雕塑圓潤順滑的有機曲面（頭部、髮冠、手掌、膝肘、鞋頭） */
-  const sculptEllipsoidTriCones = (b, {
-    cx = 0, cy = 0, cz = 0,
-    rx = 0.2, ry = 0.2, rz = 0.2,
-    count = 64,
-    coneR = 0.055,
-    coneH = 0.045,
-    yMin = -1, yMax = 1,
-    zMin = -1, zMax = 1,
-    colorFn = () => 0xffe0cc,
-    bucket = 'solid',
-  }) => {
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < count; i++) {
-      const fy = yMax - ((i + 0.5) / count) * (yMax - yMin);
-      const rad = Math.sqrt(Math.max(0, 1 - fy * fy));
-      const theta = goldenAngle * i;
-      const fx = Math.cos(theta) * rad;
-      const fz = Math.sin(theta) * rad;
-      if (fz < zMin || fz > zMax) continue;
-
-      const px = cx + fx * rx;
-      const py = cy + fy * ry;
-      const pz = cz + fz * rz;
-      const nx = fx / rx;
-      const ny = fy / ry;
-      const nz = fz / rz;
-      addOrientedTriCone(b, {
-        x: px, y: py, z: pz,
-        nx, ny, nz,
-        r: coneR, h: coneH,
-        spin: (i % 2 === 0 ? 0 : Math.PI) + theta * 0.5,
-        color: colorFn(fx, fy, fz, i),
-        bucket,
-      });
-    }
-  };
-
-  /** 以多環交錯三角錐鋪設平滑漸變柱面（頸部、恤衫軀幹、短褲、短袖、上下臂、大小腿、校襪、水樽） */
-  const sculptTubeTriCones = (b, {
-    cx = 0, cz = 0,
-    y0 = 0, y1 = 0.2,
-    rx0 = 0.1, rz0 = 0.1,
-    rx1 = 0.1, rz1 = 0.1,
-    rings = 4, segs = 12,
-    coneR = 0.048, coneH = 0.036,
-    colorFn = () => 0xffffff,
-    bucket = 'solid',
-  }) => {
-    for (let ri = 0; ri < rings; ri++) {
-      const t = rings === 1 ? 0.5 : ri / (rings - 1);
-      const y = y0 + (y1 - y0) * t;
-      const rx = rx0 + (rx1 - rx0) * t;
-      const rz = rz0 + (rz1 - rz0) * t;
-      const offset = (ri % 2) * (Math.PI / segs);
-      for (let si = 0; si < segs; si++) {
-        const a = (si / segs) * Math.PI * 2 + offset;
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        addOrientedTriCone(b, {
-          x: cx + ca * rx,
-          y,
-          z: cz + sa * rz,
-          nx: ca / Math.max(0.01, rx),
-          ny: 0,
-          nz: sa / Math.max(0.01, rz),
-          r: coneR,
-          h: coneH,
-          spin: (ri + si) % 2 === 0 ? 0 : Math.PI,
-          color: colorFn(ca, t, sa, ri, si),
-          bucket,
-        });
-      }
-    }
-  };
 
   let totalParts = 0;
 
@@ -1607,7 +1521,7 @@ export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
 
   // 加速奔跑時之低多邊形腳步塵煙微粒池（6 枚零 GC 重用）
   const dustPool = [];
-  const dustGeo = new THREE.ConeGeometry(0.08, 0.1, 3);
+  const dustGeo = new THREE.IcosahedronGeometry(0.068, 0);
   const dustMat = new THREE.MeshBasicMaterial({ color: 0xf4f0e6, transparent: true, opacity: 0.7 });
   for (let i = 0; i < 6; i++) {
     const m = new THREE.Mesh(dustGeo, dustMat.clone());
@@ -1627,260 +1541,548 @@ export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
   upperBody.position.set(0, 0.66, 0);
   rig.add(upperBody);
 
-  // --- A. 骨盆與寶藍打摺校服短褲（~96 微件：三角錐平滑褲身＋褲頭＋褲耳＋側袋邊）---
-  const pelvisB = new PartBuilder();
-  pelvisB.addCyl(0.22, 0.23, 0.24, 12, { pos: [0, 0.56, 0], scale: [1.06, 1, 0.64], color: 0x326cc7 });
-  sculptTubeTriCones(pelvisB, {
-    y0: 0.44, y1: 0.67, rx0: 0.242, rz0: 0.148, rx1: 0.232, rz1: 0.142,
-    rings: 5, segs: 16, coneR: 0.068, coneH: 0.046,
-    colorFn: (_c, t) => (t > 0.78 ? 0x295db3 : 0x3672cf),
-  });
-  pelvisB.addCyl(0.024, 0.024, 0.032, 8, { pos: [0, 0.65, 0.15], rot: [Math.PI / 2, 0, 0], color: 0xf8fafc });
-  [-0.17, -0.06, 0.06, 0.17].forEach((bx) => {
-    pelvisB.addTriCone(0.02, 0.08, { pos: [bx, 0.645, 0.148], color: 0x224c98 });
-  });
-  [-0.245, 0.245].forEach((px) => {
-    pelvisB.addTriCone(0.024, 0.13, { pos: [px, 0.54, 0.05], rot: [0.22, 0, 0], color: 0x2452a3 });
-  });
-  totalParts += pelvisB.partCount;
-  rig.add(pelvisB.build({ name: 'StudentPelvis', castShadow: false, receiveShadow: true }));
-
-  // --- B. 上身白短袖翻領校服恤衫（~215 微件：三角錐順滑胸腹＋頸部＋雙片翻領＋校徽口袋＋書包肩帶）---
-  const torsoB = new PartBuilder();
-  // 內部實心底核防極端角度透縫
-  torsoB.addCyl(0.205, 0.212, 0.4, 12, { pos: [0, 0.22, 0], scale: [1.06, 1, 0.62], color: 0xf4f7fb });
-  // 7 環 × 18 瓣 = 126 片順滑三角錐恤衫衣面
-  sculptTubeTriCones(torsoB, {
-    y0: 0.02, y1: 0.41, rx0: 0.225, rz0: 0.136, rx1: 0.215, rz1: 0.132,
-    rings: 7, segs: 18, coneR: 0.062, coneH: 0.044,
-    colorFn: (_c, t, s) => (t < 0.15 ? 0xeef3f8 : s > 0.85 ? 0xffffff : 0xf8fafc),
-  });
-  // 肩部平滑圓角過渡（16 片三角錐）
-  sculptEllipsoidTriCones(torsoB, {
-    cx: 0, cy: 0.39, cz: 0, rx: 0.23, ry: 0.075, rz: 0.135,
-    count: 20, coneR: 0.065, coneH: 0.04, yMin: 0.05, yMax: 1,
-    colorFn: () => 0xf8fafc,
-  });
-  // 頸部（24 片三角錐順滑圓柱）
-  sculptTubeTriCones(torsoB, {
-    y0: 0.42, y1: 0.54, rx0: 0.082, rz0: 0.076, rx1: 0.07, rz1: 0.068,
-    rings: 3, segs: 8, coneR: 0.042, coneH: 0.032,
-    colorFn: () => 0xffe0cc,
-  });
-  // 前門襟＋4 粒珍珠鈕扣＋左右翻領雕塑（22 微件）
-  for (let i = 0; i < 6; i++) {
-    torsoB.addTriCone(0.024, 0.055, { pos: [0, 0.08 + i * 0.058, 0.136], rot: [Math.PI / 2, 0, i % 2 ? Math.PI : 0], color: 0xe6edf4 });
+  // --- A. 骨盆與寶藍打摺校服短褲（~108 微件：圓潤褲身＋褲頭車縫＋6 褲耳＋4 打摺＋前後口袋）---
+  const pelvisB = new PartBuilder({ smooth: true });
+  pelvisB.addCyl(0.215, 0.232, 0.22, 18, { pos: [0, 0.555, 0], scale: [1.06, 1, 0.65], color: 0x3570cc });
+  pelvisB.addSphere(0.222, 16, 10, { pos: [0, 0.52, 0], scale: [1.06, 0.58, 0.66], color: 0x3570cc });
+  // 獨立加厚深寶藍褲頭腰帶＋36 針細密腰帶壓線微件
+  pelvisB.addCyl(0.224, 0.226, 0.064, 18, { pos: [0, 0.648, 0], scale: [1.06, 1, 0.66], color: 0x2a5eb5 });
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    pelvisB.addBox(0.016, 0.005, 0.007, {
+      pos: [Math.cos(a) * 0.24, 0.625, Math.sin(a) * 0.151],
+      rot: [0, -a + Math.PI / 2, 0],
+      color: 0x4c89e8,
+    });
   }
-  [0.11, 0.2, 0.29, 0.37].forEach((by) => {
-    torsoB.addTriCone(0.015, 0.018, { pos: [0, by, 0.146], rot: [Math.PI / 2, 0, 0], color: 0xffffff });
+  // 6 個立體褲耳（前 2、側 2、後 2）
+  [
+    [0.145, 0.125, -0.5], [-0.145, 0.125, 0.5],
+    [0.236, 0.0, Math.PI / 2], [-0.236, 0.0, -Math.PI / 2],
+    [0.145, -0.125, 0.5], [-0.145, -0.125, -0.5],
+  ].forEach(([lx, lz, ry]) => {
+    pelvisB.addBox(0.022, 0.072, 0.014, { pos: [lx, 0.648, lz], rot: [0, ry, 0], color: 0x224c98 });
   });
+  // 褲頭前鈕（鈕盤＋金屬扣邊＋4 孔針線）與門襟壓線（8 針）
+  pelvisB.addCyl(0.021, 0.021, 0.016, 10, { pos: [0, 0.65, 0.152], rot: [Math.PI / 2, 0, 0], color: 0xf8fafc });
+  pelvisB.addTorus(0.019, 0.003, 5, 10, { pos: [0, 0.65, 0.159], color: 0xdbe5ef });
+  for (let si = 0; si < 8; si++) {
+    pelvisB.addBox(0.006, 0.012, 0.006, { pos: [0.012, 0.61 - si * 0.015, 0.152], color: 0x224c98 });
+  }
+  // 左右前打摺線（4 條順滑膠囊立體褶）
+  [-0.125, -0.072, 0.072, 0.125].forEach((px) => {
+    pelvisB.addCapsule(0.007, 0.14, 3, 6, { pos: [px, 0.555, 0.145], color: 0x285bb0 });
+  });
+  // 左右斜插側袋邊與 2×10 針袋口壓線
   [-1, 1].forEach((side) => {
-    for (let k = 0; k < 5; k++) {
-      torsoB.addTriCone(0.042, 0.055, {
-        pos: [side * (0.06 + k * 0.018), 0.435 - k * 0.008, 0.095 - k * 0.014],
-        rot: [0.3, side * 0.35, -side * (0.35 + k * 0.12)],
-        color: 0xffffff,
+    pelvisB.addCapsule(0.009, 0.11, 3, 6, {
+      pos: [side * 0.228, 0.558, 0.056],
+      rot: [0.24, 0, side * 0.1],
+      color: 0x2452a3,
+    });
+    for (let pi = 0; pi < 10; pi++) {
+      const t = pi / 9;
+      pelvisB.addBox(0.006, 0.008, 0.006, {
+        pos: [side * (0.226 + (1 - t) * 0.012), 0.608 - t * 0.105, 0.076 - t * 0.036],
+        color: 0x4c89e8,
       });
     }
-  });
-  // 天藍書包加厚肩帶（左右各 12 片三角錐＋金屬調節扣）
-  [-0.148, 0.148].forEach((sx) => {
-    for (let s = 0; s < 10; s++) {
-      const sy = 0.05 + s * 0.038;
-      torsoB.addTriCone(0.038, 0.044, { pos: [sx, sy, 0.142], rot: [-Math.PI / 2, 0, s % 2 ? Math.PI : 0], color: 0x99cef5 });
-      torsoB.addTriCone(0.038, 0.044, { pos: [sx, sy, -0.135], rot: [Math.PI / 2, 0, s % 2 ? Math.PI : 0], color: 0x8bc2f0 });
+    // 雙側後袋蓋＋小扣＋袋緣縫線（2×9 微件）
+    pelvisB.addBox(0.092, 0.016, 0.012, { pos: [side * 0.102, 0.568, -0.146], color: 0x2758ad });
+    pelvisB.addCyl(0.01, 0.01, 0.01, 8, { pos: [side * 0.102, 0.555, -0.15], rot: [Math.PI / 2, 0, 0], color: 0xe2e8f0 });
+    for (let bi = 0; bi < 7; bi++) {
+      pelvisB.addBox(0.01, 0.004, 0.005, { pos: [side * (0.068 + bi * 0.011), 0.576, -0.149], color: 0x4c89e8 });
     }
-    torsoB.addTriCone(0.042, 0.045, { pos: [sx, 0.435, 0], color: 0x99cef5 });
-    torsoB.addBox(0.072, 0.034, 0.038, { pos: [sx, 0.145, 0.154], color: 0x64748b, bucket: 'metal' });
   });
-  // 胸前校徽口袋邊框
-  torsoB.addBox(0.118, 0.118, 0.014, { pos: [0.108, 0.215, 0.138], color: 0xe2e8f0 });
+  totalParts += pelvisB.partCount;
+  rig.add(pelvisB.build({ name: 'StudentPelvis', castShadow: false, receiveShadow: true, smooth: true }));
+
+  // --- B. 上身白短袖翻領校服恤衫與人體工學書包肩帶（~226 微件）---
+  const torsoB = new PartBuilder({ smooth: true });
+  // 順滑立體上身軀幹、肩線與圓潤頸部
+  torsoB.addCyl(0.212, 0.222, 0.39, 20, { pos: [0, 0.205, 0], scale: [1.06, 1, 0.63], color: 0xf8fafc });
+  torsoB.addSphere(0.215, 16, 10, { pos: [0, 0.38, 0], scale: [1.08, 0.36, 0.64], color: 0xf8fafc });
+  torsoB.addSphere(0.22, 16, 10, { pos: [0, 0.03, 0], scale: [1.05, 0.24, 0.63], color: 0xf1f5f9 });
+  torsoB.addCyl(0.068, 0.082, 0.14, 14, { pos: [0, 0.465, 0], color: 0xffe0cc });
+  // 領座環（Collar Stand）與左右順滑兩層翻領（各 10 節平滑弧片＋領緣 18 針細密壓線）
+  torsoB.addTorus(0.082, 0.018, 8, 16, { pos: [0, 0.422, 0], rot: [Math.PI / 2, 0, 0], color: 0xeff4f8 });
+  [-1, 1].forEach((side) => {
+    for (let k = 0; k < 10; k++) {
+      const t = k / 9;
+      const a = side * (0.32 + t * 2.15);
+      const cx = Math.sin(a) * (0.095 + (1 - t) * 0.025);
+      const cz = Math.cos(a) * (0.092 + (1 - t) * 0.022);
+      const cy = 0.415 + t * 0.018 - (1 - t) * 0.028;
+      torsoB.addBox(0.036, 0.012, 0.052, {
+        pos: [cx, cy, cz],
+        rot: [0.42 * Math.cos(a), a, -0.42 * Math.sin(a)],
+        color: 0xffffff,
+      });
+      if (k < 9) {
+        torsoB.addBox(0.008, 0.004, 0.008, {
+          pos: [cx * 1.12, cy - 0.006, cz * 1.12],
+          color: 0xd8e2ec,
+        });
+      }
+    }
+  });
+  // 前門襟布條＋24 顆左右對稱針腳＋4 粒雙層立體珍珠鈕扣（每粒含扣盤＋金屬邊＋縫線）
+  torsoB.addBox(0.044, 0.37, 0.014, { pos: [0, 0.205, 0.138], color: 0xf0f4f8 });
+  for (let i = 0; i < 12; i++) {
+    const sy = 0.04 + i * 0.03;
+    torsoB.addBox(0.004, 0.011, 0.004, { pos: [-0.017, sy, 0.146], color: 0xd0dce8 });
+    torsoB.addBox(0.004, 0.011, 0.004, { pos: [0.017, sy, 0.146], color: 0xd0dce8 });
+  }
+  [0.09, 0.185, 0.28, 0.365].forEach((by) => {
+    torsoB.addCyl(0.014, 0.014, 0.012, 10, { pos: [0, by, 0.148], rot: [Math.PI / 2, 0, 0], color: 0xffffff });
+    torsoB.addTorus(0.012, 0.0025, 5, 10, { pos: [0, by, 0.153], color: 0xdbe5ef });
+    torsoB.addBox(0.009, 0.0025, 0.004, { pos: [0, by, 0.154], rot: [0, 0, 0.78], color: 0x94a3b8 });
+    torsoB.addBox(0.009, 0.0025, 0.004, { pos: [0, by, 0.154], rot: [0, 0, -0.78], color: 0x94a3b8 });
+  });
+  // 胸前校徽口袋立體邊框＋16 針口袋車線
+  torsoB.addBox(0.118, 0.118, 0.012, { pos: [0.106, 0.222, 0.138], color: 0xe6eef6 });
+  for (let i = 0; i < 5; i++) {
+    torsoB.addBox(0.014, 0.004, 0.005, { pos: [0.062 + i * 0.022, 0.168, 0.145], color: 0xcbd8e6 });
+    torsoB.addBox(0.004, 0.014, 0.005, { pos: [0.052, 0.178 + i * 0.022, 0.145], color: 0xcbd8e6 });
+    torsoB.addBox(0.004, 0.014, 0.005, { pos: [0.16, 0.178 + i * 0.022, 0.145], color: 0xcbd8e6 });
+  }
+  // 兩側恤衫側縫線（12 微件）
+  [-1, 1].forEach((side) => {
+    for (let si = 0; si < 6; si++) {
+      torsoB.addCapsule(0.0045, 0.045, 3, 6, { pos: [side * 0.23, 0.06 + si * 0.056, 0], color: 0xe2e8f0 });
+    }
+  });
+  // 人體工學加厚天藍書包肩帶（每側 24 節順滑貼合弧形軟墊＋金屬日字調節扣＋胸前快拆安全胸扣！）
+  [-1, 1].forEach((side) => {
+    const sx = side * 0.146;
+    // 沿胸前→肩頂→背後完整包裹 20 節順滑肩帶段
+    for (let s = 0; s < 10; s++) {
+      const t = s / 9;
+      const y = 0.04 + t * 0.36;
+      const zF = 0.142 + Math.sin(t * Math.PI) * 0.012;
+      const zB = -0.136 - Math.sin(t * Math.PI) * 0.008;
+      torsoB.addBox(0.056, 0.042, 0.016, { pos: [sx, y, zF], color: s % 2 === 0 ? 0x99cef5 : 0x8fc5f0 });
+      torsoB.addBox(0.052, 0.042, 0.014, { pos: [sx, y, zB], color: 0x82bceb });
+    }
+    // 肩頂弧形過渡（4 節）
+    for (let k = 0; k < 4; k++) {
+      const a = -0.75 + (k / 3) * 1.5;
+      torsoB.addBox(0.058, 0.018, 0.058, {
+        pos: [sx, 0.422 + Math.cos(a) * 0.022, Math.sin(a) * 0.115],
+        rot: [a, 0, 0],
+        color: 0x9fd2f7,
+      });
+    }
+    // 金屬調節日字扣＋D 型掛環＋肩帶反光條
+    torsoB.addBox(0.066, 0.026, 0.024, { pos: [sx, 0.135, 0.156], color: 0x475569, bucket: 'metal' });
+    torsoB.addBox(0.054, 0.007, 0.026, { pos: [sx, 0.135, 0.158], color: 0x94a3b8, bucket: 'metal' });
+    torsoB.addTorus(0.016, 0.004, 5, 10, { pos: [sx, 0.255, 0.158], color: 0x94a3b8, bucket: 'metal' });
+    torsoB.addBox(0.048, 0.014, 0.006, { pos: [sx, 0.31, 0.156], color: 0xf1f5f9, bucket: 'glow' });
+  });
+  // 胸前安全快拆胸帶與雙爪插扣（7 微件）
+  torsoB.addBox(0.28, 0.02, 0.01, { pos: [0, 0.195, 0.154], color: 0x6baee6 });
+  torsoB.addBox(0.044, 0.032, 0.018, { pos: [0, 0.195, 0.16], color: 0x334155, bucket: 'metal' });
+  [-0.016, 0.016].forEach((ox) => {
+    torsoB.addBox(0.012, 0.022, 0.022, { pos: [ox, 0.195, 0.162], color: 0x1e293b, bucket: 'metal' });
+  });
   totalParts += torsoB.partCount;
-  upperBody.add(torsoB.build({ name: 'StudentTorso', castShadow: false, receiveShadow: true }));
+  upperBody.add(torsoB.build({ name: 'StudentTorso', castShadow: false, receiveShadow: true, smooth: true }));
 
   const pocketMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.108, 0.108),
+    new THREE.PlaneGeometry(0.106, 0.106),
     new THREE.MeshStandardMaterial({
       map: assetsPool.getStudentPocketBadgeTexture(),
-      roughness: 0.52,
+      roughness: 0.48,
     })
   );
-  pocketMesh.position.set(0.108, 0.215, 0.148);
+  pocketMesh.position.set(0.106, 0.222, 0.147);
   upperBody.add(pocketMesh);
   totalParts += 1;
 
-  // --- C. 天藍色雕塑圓潤書包（~195 微件：三角錐弧形包殼＋前袋＋14 顆金屬拉鍊齒＋拉鍊頭＋水樽）---
-  const bagB = new PartBuilder();
-  bagB.addBox(0.36, 0.42, 0.18, { pos: [0, 0.01, -0.11], color: 0x99cef5 }); // 實心內核
-  sculptEllipsoidTriCones(bagB, {
-    cx: 0, cy: 0.02, cz: -0.11, rx: 0.21, ry: 0.25, rz: 0.125,
-    count: 96, coneR: 0.062, coneH: 0.042,
-    colorFn: (_fx, fy, fz) => (fy > 0.45 ? 0xa9d7fa : fz < -0.5 ? 0x8ec6f2 : 0x99cef5),
-  });
-  // 前副袋（32 片三角錐弧面）
-  sculptEllipsoidTriCones(bagB, {
-    cx: 0, cy: -0.09, cz: -0.22, rx: 0.165, ry: 0.115, rz: 0.065,
-    count: 32, coneR: 0.05, coneH: 0.032, zMin: -1, zMax: 0.1,
-    colorFn: () => 0x7cb6eb,
-  });
-  // 拉鍊條（14 顆獨立金屬三角錐拉鍊齒＋立體拉鍊頭）
-  for (let zi = 0; zi < 14; zi++) {
-    const zx = -0.13 + zi * 0.02;
-    bagB.addTriCone(0.012, 0.018, { pos: [zx, 0.01, -0.278], rot: [Math.PI / 2, 0, zi % 2 ? Math.PI : 0], color: 0xf8fafc, bucket: 'metal' });
+  // --- C. 天藍色圓潤書包（~245 微件：弧形包身＋透氣背墊＋62 顆金屬拉鍊齒＋雙編織網袋＋刻度水樽＋星形吊飾）---
+  const bagB = new PartBuilder({ smooth: true });
+  // 圓潤流線主包殼（順滑球體＋膠囊邊框＋頂蓋弧面）
+  bagB.addBox(0.34, 0.38, 0.17, { pos: [0, 0.01, -0.105], color: 0x99cef5 });
+  bagB.addSphere(0.195, 16, 12, { pos: [0, 0.035, -0.11], scale: [1.08, 1.28, 0.68], color: 0x99cef5 });
+  bagB.addSphere(0.185, 14, 10, { pos: [0, 0.18, -0.108], scale: [1.02, 0.44, 0.65], color: 0xaad8fa });
+  bagB.addSphere(0.185, 14, 10, { pos: [0, -0.165, -0.108], scale: [1.04, 0.34, 0.66], color: 0x82bceb });
+  // 12 塊人體工學透氣蜂巢背墊（貼合背部）
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 3; c++) {
+      bagB.addSphere(0.034, 8, 6, {
+        pos: [(c - 1) * 0.092, -0.12 + r * 0.088, -0.012],
+        scale: [1.15, 0.92, 0.42],
+        color: 0x6da8dc,
+      });
+    }
   }
-  bagB.addTriCone(0.022, 0.052, { pos: [0.11, -0.02, -0.292], rot: [Math.PI, 0, 0], color: 0xe2e8f0, bucket: 'metal' });
-  // 頂部弧形提手（8 節三角錐環）
-  for (let hi = 0; hi < 8; hi++) {
-    const a = (hi / 7) * Math.PI;
-    bagB.addTriCone(0.022, 0.036, {
-      pos: [Math.cos(a) * 0.065, 0.255 + Math.sin(a) * 0.055, -0.11],
-      rot: [0, 0, a - Math.PI / 2],
-      color: 0x74b1e8,
+  // 頂部主開口弧形拉鍊軌（38 顆互鎖金屬拉鍊齒＋雙金屬拉頭與拉繩）
+  for (let zi = 0; zi < 38; zi++) {
+    const a = -1.28 + (zi / 37) * 2.56;
+    const zx = Math.sin(a) * 0.212;
+    const zy = 0.055 + Math.cos(a) * 0.215;
+    bagB.addBox(0.011, 0.009, 0.014, {
+      pos: [zx, zy, -0.132 + (zi % 2) * 0.004],
+      rot: [0, 0, -a],
+      color: zi % 2 === 0 ? 0xf8fafc : 0xcbd5e1,
+      bucket: 'metal',
     });
   }
-  // 左右彈性側網袋＋左側雕塑水樽（26 片三角錐水樽身＋亮黃水樽蓋）
-  [-0.218, 0.218].forEach((mx) => {
-    for (let mi = 0; mi < 4; mi++) {
-      bagB.addTriCone(0.042, 0.052, { pos: [mx, -0.16 + mi * 0.04, -0.11], rot: [0, 0, mx < 0 ? Math.PI / 2 : -Math.PI / 2], color: 0x629fe0 });
+  [-0.035, 0.035].forEach((px) => {
+    bagB.addBox(0.018, 0.014, 0.022, { pos: [px, 0.272, -0.132], color: 0xe2e8f0, bucket: 'metal' });
+    bagB.addCapsule(0.006, 0.026, 3, 6, { pos: [px, 0.252, -0.145], rot: [0.35, 0, 0], color: 0x38bdf8 });
+  });
+  // 前副拉鍊收納袋＋24 顆金屬拉鍊齒＋拉頭＋安全反光條＋小名牌徽章
+  bagB.addSphere(0.148, 14, 10, { pos: [0, -0.095, -0.218], scale: [1.14, 0.82, 0.46], color: 0x7cb7eb });
+  bagB.addBox(0.28, 0.16, 0.04, { pos: [0, -0.1, -0.232], color: 0x82bceb });
+  for (let zi = 0; zi < 24; zi++) {
+    const zx = -0.135 + (zi / 23) * 0.27;
+    bagB.addBox(0.009, 0.008, 0.01, {
+      pos: [zx, -0.018, -0.268 + (zi % 2) * 0.003],
+      color: zi % 2 === 0 ? 0xf8fafc : 0xcbd5e1,
+      bucket: 'metal',
+    });
+  }
+  bagB.addBox(0.016, 0.014, 0.018, { pos: [0.12, -0.02, -0.276], color: 0xe2e8f0, bucket: 'metal' });
+  bagB.addCapsule(0.006, 0.024, 3, 6, { pos: [0.12, -0.042, -0.282], color: 0xfacc15 });
+  // 安全反光飾條＋校名牌（7 微件）
+  bagB.addBox(0.24, 0.022, 0.008, { pos: [0, -0.168, -0.264], color: 0xf1f5f9, bucket: 'glow' });
+  bagB.addBox(0.085, 0.052, 0.01, { pos: [0, -0.09, -0.275], color: 0xffffff });
+  bagB.addBox(0.072, 0.01, 0.012, { pos: [0, -0.078, -0.277], color: 0x3b82f6 });
+  bagB.addBox(0.056, 0.008, 0.012, { pos: [0, -0.098, -0.277], color: 0x94a3b8 });
+  // 頂部編織弧形手提把（12 節順滑圓弧＋2 鉚釘）
+  for (let hi = 0; hi < 12; hi++) {
+    const a = (hi / 11) * Math.PI;
+    bagB.addCapsule(0.012, 0.022, 3, 6, {
+      pos: [Math.cos(a) * 0.068, 0.258 + Math.sin(a) * 0.058, -0.092],
+      rot: [0, 0, a],
+      color: hi % 2 === 0 ? 0x5d9ee0 : 0x74b1e8,
+    });
+  }
+  [-0.068, 0.068].forEach((rx) => {
+    bagB.addCyl(0.01, 0.01, 0.014, 8, { pos: [rx, 0.258, -0.092], color: 0x94a3b8, bucket: 'metal' });
+  });
+  // 左右雙側交叉編織彈性網袋（每側 24 根交叉網絲＋頂部鬆緊帶＋袋底滾邊 = 54 微件）
+  [-1, 1].forEach((side) => {
+    const mx = side * 0.214;
+    bagB.addBox(0.014, 0.018, 0.132, { pos: [mx, -0.048, -0.108], color: 0x4b87c9 });
+    bagB.addBox(0.016, 0.016, 0.132, { pos: [mx, -0.175, -0.108], color: 0x5c96d6 });
+    for (let mi = 0; mi < 6; mi++) {
+      const mz = -0.16 + mi * 0.021;
+      bagB.addBox(0.008, 0.125, 0.005, { pos: [mx + side * 0.005, -0.112, mz], rot: [0.36, 0, 0], color: 0x5c96d6 });
+      bagB.addBox(0.008, 0.125, 0.005, { pos: [mx + side * 0.005, -0.112, mz], rot: [-0.36, 0, 0], color: 0x6ea6e0 });
+    }
+    for (let ri = 0; ri < 4; ri++) {
+      bagB.addBox(0.008, 0.005, 0.128, { pos: [mx + side * 0.007, -0.068 - ri * 0.028, -0.108], color: 0x4b87c9 });
     }
   });
-  sculptTubeTriCones(bagB, {
-    cx: -0.232, cz: -0.11, y0: -0.13, y1: 0.045,
-    rx0: 0.042, rz0: 0.042, rx1: 0.04, rz1: 0.04,
-    rings: 4, segs: 6, coneR: 0.03, coneH: 0.022,
-    colorFn: () => 0x38bdf8,
-  });
-  sculptTubeTriCones(bagB, {
-    cx: -0.232, cz: -0.11, y0: 0.05, y1: 0.088,
-    rx0: 0.035, rz0: 0.035, rx1: 0.03, rz1: 0.03,
-    rings: 2, segs: 6, coneR: 0.024, coneH: 0.018,
-    colorFn: () => 0xfacc15,
-  });
+  // 左側網袋內精細運動水樽（瓶身＋10 條防滑直紋＋8 條水量刻度＋螺紋頸環＋亮黃翻蓋＋提手環＋吸嘴 = 28 微件）
+  const wx = -0.236;
+  const wz = -0.108;
+  bagB.addCyl(0.044, 0.042, 0.175, 14, { pos: [wx, -0.032, wz], color: 0x38bdf8 });
+  bagB.addSphere(0.042, 10, 8, { pos: [wx, -0.118, wz], scale: [1, 0.45, 1], color: 0x0ea5e9 });
+  bagB.addCyl(0.034, 0.043, 0.028, 12, { pos: [wx, 0.068, wz], color: 0x7dd3fc });
+  bagB.addTorus(0.034, 0.006, 6, 12, { pos: [wx, 0.084, wz], rot: [Math.PI / 2, 0, 0], color: 0xe0f2fe });
+  for (let ri = 0; ri < 10; ri++) {
+    const a = (ri / 10) * Math.PI * 2;
+    bagB.addCapsule(0.004, 0.088, 3, 5, {
+      pos: [wx + Math.cos(a) * 0.043, -0.038, wz + Math.sin(a) * 0.043],
+      color: 0x7dd3fc,
+    });
+  }
+  for (let ti = 0; ti < 8; ti++) {
+    bagB.addBox(0.004, 0.004, ti % 2 === 0 ? 0.022 : 0.014, {
+      pos: [wx - 0.045, -0.095 + ti * 0.018, wz],
+      color: 0xffffff,
+    });
+  }
+  // 亮黃色水樽翻蓋＋提手環＋吸嘴
+  bagB.addCyl(0.036, 0.037, 0.036, 12, { pos: [wx, 0.106, wz], color: 0xfacc15 });
+  bagB.addSphere(0.036, 10, 8, { pos: [wx, 0.124, wz], scale: [1, 0.38, 1], color: 0xfde047 });
+  bagB.addBox(0.018, 0.028, 0.014, { pos: [wx, 0.138, wz + 0.01], rot: [-0.25, 0, 0], color: 0x0284c7 });
+  bagB.addTorus(0.024, 0.005, 5, 10, { pos: [wx + 0.022, 0.118, wz], rot: [0, Math.PI / 2, 0.3], color: 0xeab308 });
+  // 右側書包小掛飾（金屬鑰匙扣環＋亮黃五角星小吊飾 = 8 微件）
+  bagB.addTorus(0.014, 0.0035, 5, 10, { pos: [0.222, -0.032, -0.108], color: 0xdbe5ef, bucket: 'metal' });
+  bagB.addSphere(0.018, 8, 6, { pos: [0.23, -0.068, -0.108], color: 0xfacc15 });
+  for (let si = 0; si < 5; si++) {
+    const sa = (si / 5) * Math.PI * 2;
+    bagB.addCone(0.009, 0.024, 5, {
+      pos: [0.23 + Math.cos(sa) * 0.018, -0.068 + Math.sin(sa) * 0.018, -0.108],
+      rot: [0, 0, sa - Math.PI / 2],
+      color: 0xfde047,
+    });
+  }
   totalParts += bagB.partCount;
-  const backpack = bagB.build({ name: 'StudentBackpack', castShadow: false, receiveShadow: true });
+  const backpack = bagB.build({ name: 'StudentBackpack', castShadow: false, receiveShadow: true, smooth: true });
   backpack.position.set(0, 0.24, -0.13);
   upperBody.add(backpack);
 
-  // --- D. 頭部（~290 微件：120 片三角錐順滑臉部肌膚＋120 片層次髮簇＋獨立立體五官）---
+  // --- D. 頭部、五官與柔順多層獨立髮簇（~265 微件：完全無凸刺感，圓潤可愛！）---
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.72, 0);
-  const headB = new PartBuilder();
-  headB.addIco(0.218, 2, { pos: [0, 0, 0], scale: [1.04, 0.98, 0.95], color: 0xffe0cc }); // 內部底核
-  // 120 片 Fibonacci 三角錐雕塑平滑圓潤小臉蛋（帶微微下巴與臉頰立體感）
-  sculptEllipsoidTriCones(headB, {
-    cx: 0, cy: 0, cz: 0, rx: 0.238, ry: 0.228, rz: 0.224,
-    count: 120, coneR: 0.06, coneH: 0.042,
-    colorFn: (fx, fy, fz) => {
-      if (fz > 0.65 && Math.abs(fx) > 0.32 && fy < -0.05 && fy > -0.42) return 0xfbd0be;
-      return fy < -0.45 ? 0xfad3bc : 0xffe2ce;
-    },
+  const headB = new PartBuilder({ smooth: true });
+  // 1. 絲滑圓潤臉蛋、雙頰微弧與柔和下巴（6 枚精塑順滑球體）
+  headB.addSphere(0.236, 22, 16, { pos: [0, 0.004, 0], scale: [1.03, 0.97, 0.96], color: 0xffe2ce });
+  headB.addSphere(0.115, 14, 10, { pos: [-0.112, -0.055, 0.11], scale: [1.02, 0.9, 0.82], color: 0xffdfd0 });
+  headB.addSphere(0.115, 14, 10, { pos: [0.112, -0.055, 0.11], scale: [1.02, 0.9, 0.82], color: 0xffdfd0 });
+  headB.addSphere(0.11, 14, 10, { pos: [0, -0.145, 0.075], scale: [1.12, 0.62, 0.86], color: 0xfedac4 });
+  // 2. 精塑左右雙耳（外耳廓環、耳垂、內耳窩、耳屏，每耳 10 微件 = 20 微件）
+  [-1, 1].forEach((side) => {
+    const ex = side * 0.24;
+    headB.addSphere(0.052, 12, 9, { pos: [ex, -0.022, -0.005], scale: [0.68, 1.15, 0.84], color: 0xfad2b8 });
+    headB.addTorus(0.038, 0.011, 6, 12, { pos: [ex + side * 0.008, -0.018, -0.002], rot: [0, Math.PI / 2, 0], color: 0xfad2b8 });
+    headB.addSphere(0.026, 8, 6, { pos: [ex + side * 0.006, -0.064, 0.004], color: 0xf8cab0 });
+    headB.addSphere(0.022, 8, 6, { pos: [ex + side * 0.012, -0.022, 0.008], scale: [0.5, 0.9, 0.7], color: 0xebb194 });
+    headB.addSphere(0.012, 6, 5, { pos: [ex + side * 0.016, -0.026, 0.024], color: 0xfad2b8 });
+    for (let ei = 0; ei < 5; ei++) {
+      const ea = -0.6 + (ei / 4) * 2.1;
+      headB.addSphere(0.008, 5, 4, {
+        pos: [ex + side * 0.014, -0.018 + Math.sin(ea) * 0.026, -0.002 + Math.cos(ea) * 0.022],
+        color: 0xf2bda0,
+      });
+    }
   });
-  // 雕塑烏黑亮澤短髮（118 片平滑貼覆三角錐髮冠＋雙鬢＋層次旁分瀏海＋可愛呆毛！）
-  sculptEllipsoidTriCones(headB, {
-    cx: 0, cy: 0.048, cz: -0.022, rx: 0.264, ry: 0.246, rz: 0.252,
-    count: 96, coneR: 0.072, coneH: 0.052, yMin: -0.25, yMax: 1.0,
-    colorFn: (_fx, fy, fz, i) => {
-      if (fz > 0.55 && fy < 0.24) return 0x262933;
-      return i % 3 === 0 ? 0x2c303c : 0x22252d;
-    },
+  // 3. 可愛立體小鼻（鼻樑＋鼻尖＋左右鼻翼 = 4 微件）
+  headB.addCapsule(0.012, 0.026, 3, 6, { pos: [0, -0.026, 0.224], rot: [-0.24, 0, 0], color: 0xf9cfb6 });
+  headB.addSphere(0.018, 10, 8, { pos: [0, -0.044, 0.236], scale: [1.1, 0.88, 0.88], color: 0xf7c8ae });
+  [-0.014, 0.014].forEach((nx) => {
+    headB.addSphere(0.011, 8, 6, { pos: [nx, -0.048, 0.228], color: 0xf7cbb3 });
   });
-  // 獨立層次瀏海髮簇（18 片雕塑三角錐髮束，前額弧度自然柔和）
-  for (let bi = 0; bi < 18; bi++) {
-    const frac = bi / 17;
-    const ang = -0.95 + frac * 1.9;
-    const bx = Math.sin(ang) * 0.235;
-    const bz = Math.cos(ang) * 0.215 + 0.025;
-    const by = 0.145 - Math.abs(frac - 0.5) * 0.065 + (bi % 2) * 0.016;
-    headB.addTriCone(0.046, 0.105, {
-      pos: [bx, by, bz],
-      rot: [Math.PI - 0.32, ang, (frac - 0.5) * 0.35],
-      color: bi % 2 === 0 ? 0x252831 : 0x2f3340,
+  // 4. 炯炯有神動漫大眼（每眼 20 微件：眼白＋深褐虹膜＋烏黑瞳孔＋雙重高光＋6 節上睫毛弧＋4 節下瞼＋6 節彎眉）
+  [-1, 1].forEach((side) => {
+    const ex = side * 0.086;
+    headB.addSphere(0.038, 12, 9, { pos: [ex, -0.008, 0.205], scale: [1.05, 1.08, 0.62], color: 0xffffff });
+    headB.addSphere(0.031, 12, 9, { pos: [ex, -0.008, 0.214], scale: [1.0, 1.05, 0.58], color: 0x2a2433 });
+    headB.addSphere(0.022, 10, 8, { pos: [ex, -0.008, 0.222], scale: [1.0, 1.04, 0.52], color: 0x14151c });
+    // 雙重星眸高光
+    headB.addSphere(0.0095, 8, 6, { pos: [ex + 0.011, 0.007, 0.234], color: 0xffffff });
+    headB.addSphere(0.005, 6, 5, { pos: [ex - 0.009, -0.016, 0.233], color: 0xdbeeff });
+    // 6 節順滑弧形上睫毛線
+    for (let li = 0; li < 6; li++) {
+      const t = li / 5;
+      const a = -0.82 + t * 1.64;
+      headB.addCapsule(0.005, 0.014, 3, 5, {
+        pos: [ex + Math.sin(a) * 0.038, -0.005 + Math.cos(a) * 0.038, 0.222 - Math.abs(t - 0.5) * 0.014],
+        rot: [0, 0, Math.PI / 2 - a],
+        color: 0x1e2028,
+      });
+    }
+    // 3 節柔和下眼線弧
+    for (let li = 0; li < 3; li++) {
+      const t = (li - 1) * 0.016;
+      headB.addSphere(0.004, 5, 4, { pos: [ex + t, -0.044 + Math.abs(t) * 0.25, 0.222], color: 0xe6b59c });
+    }
+    // 6 節自然弧形濃眉
+    for (let bi = 0; bi < 6; bi++) {
+      const t = bi / 5;
+      const bx = ex + side * (-0.032 + t * 0.064);
+      const by = 0.056 + Math.sin(t * Math.PI) * 0.014 - t * 0.006;
+      headB.addCapsule(0.0065 - Math.abs(t - 0.4) * 0.002, 0.012, 3, 5, {
+        pos: [bx, by, 0.222 - t * 0.014],
+        rot: [0, -side * 0.2, Math.PI / 2 + side * (0.22 - t * 0.42)],
+        color: 0x252831,
+      });
+    }
+    // 柔和粉嫩漸層腮紅（3 枚重疊柔圓片）
+    headB.addSphere(0.036, 10, 8, { pos: [ex * 1.48, -0.058, 0.194], scale: [1.18, 0.65, 0.35], color: 0xf7a59b });
+    headB.addSphere(0.022, 8, 6, { pos: [ex * 1.44, -0.057, 0.203], scale: [1.1, 0.6, 0.3], color: 0xf59288 });
+    headB.addSphere(0.012, 6, 5, { pos: [ex * 1.54, -0.054, 0.199], color: 0xf9b8b0 });
+  });
+  // 5. 陽光開朗微笑唇齒（14 微件：7 節彎月微笑唇弧＋亮白上排小牙＋柔和酒窩）
+  for (let mi = 0; mi < 7; mi++) {
+    const t = (mi - 3) / 3;
+    headB.addSphere(0.0085 - Math.abs(t) * 0.002, 7, 5, {
+      pos: [t * 0.044, -0.104 + t * t * 0.018, 0.214 - t * t * 0.016],
+      color: 0xe67c73,
     });
   }
-  // 頂部俏皮雙股小呆毛
-  headB.addTriCone(0.036, 0.125, { pos: [0.05, 0.325, 0.02], rot: [0.18, 0.2, -0.46], color: 0x252831 });
-  headB.addTriCone(0.026, 0.09, { pos: [0.095, 0.305, 0.0], rot: [0.1, -0.3, -0.78], color: 0x2f3340 });
+  headB.addCapsule(0.011, 0.042, 3, 6, { pos: [0, -0.098, 0.212], rot: [0, 0, Math.PI / 2], color: 0xc95f59 });
+  for (let ti = 0; ti < 4; ti++) {
+    headB.addBox(0.012, 0.011, 0.008, { pos: [-0.018 + ti * 0.012, -0.091, 0.22], color: 0xffffff });
+  }
+  [-0.055, 0.055].forEach((dx) => {
+    headB.addSphere(0.006, 6, 4, { pos: [dx, -0.088, 0.208], color: 0xf2bda2 });
+  });
 
-  // 雕塑立體五官（36 微件：鼻樑、鼻尖、雙耳輪廓與耳窩、雙眼＋眼眶＋雙高光＋眉＋紅潤腮紅＋微笑唇齒）
-  headB.addTriCone(0.026, 0.044, { pos: [0, -0.042, 0.232], rot: [Math.PI / 2 - 0.2, 0, 0], color: 0xf7cbb2 });
-  [-1, 1].forEach((side) => {
-    sculptEllipsoidTriCones(headB, {
-      cx: side * 0.242, cy: -0.022, cz: 0, rx: 0.048, ry: 0.062, rz: 0.04,
-      count: 10, coneR: 0.032, coneH: 0.024, colorFn: () => 0xfad2b8,
+  // 6. 柔順烏黑多層雕塑短髮（~155 微件：圓潤髮底帽＋分層順滑弧形髮簇＋層次旁分瀏海＋自然鬢角＋雙呆毛！）
+  headB.addSphere(0.252, 20, 14, { pos: [0, 0.042, -0.022], scale: [1.05, 0.96, 1.01], color: 0x22252e });
+  headB.addSphere(0.244, 18, 12, { pos: [0, 0.02, -0.048], scale: [1.06, 0.94, 0.96], color: 0x1e212a });
+  // 4 層環繞順滑流線髮束（後腦與兩側共 76 條緊密貼合弧形膠囊髮絲，完全順滑自然！）
+  const hairLayers = [
+    { y: 0.215, r: 0.165, count: 16, len: 0.12, rad: 0.036, tilt: 0.95, colA: 0x262a35, colB: 0x2e3340 },
+    { y: 0.145, r: 0.228, count: 22, len: 0.135, rad: 0.036, tilt: 0.42, colA: 0x22252e, colB: 0x2a2e3a },
+    { y: 0.055, r: 0.248, count: 22, len: 0.13, rad: 0.034, tilt: 0.15, colA: 0x1f222b, colB: 0x272b36 },
+    { y: -0.045, r: 0.236, count: 16, len: 0.11, rad: 0.032, tilt: -0.1, colA: 0x1d2028, colB: 0x242832 },
+  ];
+  hairLayers.forEach((layer, li) => {
+    for (let i = 0; i < layer.count; i++) {
+      // 避開正臉五官區域，只包覆頭頂、雙側與後腦
+      const frac = i / layer.count;
+      const a = frac * Math.PI * 2;
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      if (li >= 2 && cosA > 0.48) continue;
+      if (li === 1 && cosA > 0.72) continue;
+      const px = sinA * layer.r;
+      const pz = cosA * layer.r - 0.02;
+      headB.addCapsule(layer.rad, layer.len, 3, 7, {
+        pos: [px, layer.y + ((i % 2) - 0.5) * 0.012, pz],
+        rot: [cosA * layer.tilt, 0, -sinA * layer.tilt],
+        color: i % 2 === 0 ? layer.colA : layer.colB,
+      });
+    }
+  });
+  // 獨立層次旁分瀏海髮簇（28 條順滑微彎前額髮束＋錐形髮尾，左輕旁分超自然！）
+  for (let bi = 0; bi < 28; bi++) {
+    const t = bi / 27;
+    const ang = -1.12 + t * 2.24;
+    const sweep = (t - 0.32) * 0.24; // 優雅三七旁分弧勢
+    const bx = Math.sin(ang) * 0.232;
+    const bz = Math.cos(ang) * 0.214 + 0.018;
+    const by = 0.155 - Math.abs(t - 0.5) * 0.055 + (bi % 3 === 0 ? 0.012 : 0);
+    const col = bi % 3 === 0 ? 0x2f3442 : (bi % 2 === 0 ? 0x242833 : 0x1f222c);
+    headB.addCapsule(0.022 + (bi % 2) * 0.005, 0.088, 3, 6, {
+      pos: [bx, by, bz],
+      rot: [0.34, ang * 0.45, sweep],
+      color: col,
     });
-    headB.addTriCone(0.024, 0.022, { pos: [side * 0.252, -0.022, 0.015], rot: [0, side * Math.PI / 2, 0], color: 0xf0b89c });
+    if (bi % 2 === 0) {
+      headB.addCone(0.02, 0.068, 6, {
+        pos: [bx + sweep * 0.04, by - 0.058, bz + 0.016],
+        rot: [Math.PI - 0.25, ang * 0.3, -sweep],
+        color: col,
+      });
+    }
+  }
+  // 兩側自然收尖鬢角（每側 5 條微件）
+  [-1, 1].forEach((side) => {
+    for (let si = 0; si < 5; si++) {
+      headB.addCone(0.019 - si * 0.002, 0.075, 6, {
+        pos: [side * (0.234 - si * 0.004), 0.045 - si * 0.025, 0.072 - si * 0.014],
+        rot: [Math.PI, 0, side * 0.12],
+        color: si % 2 === 0 ? 0x242731 : 0x2d313d,
+      });
+    }
   });
-  [-0.084, 0.084].forEach((ex) => {
-    headB.addIco(0.028, 1, { pos: [ex, -0.008, 0.222], color: 0x1e2028 });
-    headB.addTriCone(0.011, 0.012, { pos: [ex + 0.01, 0.005, 0.246], color: 0xffffff });
-    headB.addTriCone(0.006, 0.008, { pos: [ex - 0.009, -0.014, 0.245], color: 0xe2f2ff });
-    // 上睫毛微弧
-    headB.addTriCone(0.024, 0.018, { pos: [ex, 0.02, 0.228], rot: [0, 0, Math.PI], color: 0x252831 });
-    // 表情眉毛（2 段三角錐微拱）
-    headB.addTriCone(0.016, 0.042, { pos: [ex - 0.012, 0.058, 0.224], rot: [0, 0, Math.PI / 2 + (ex < 0 ? 0.16 : -0.16)], color: 0x252831 });
-    headB.addTriCone(0.014, 0.036, { pos: [ex + 0.014, 0.056, 0.222], rot: [0, 0, -Math.PI / 2 + (ex < 0 ? 0.16 : -0.16)], color: 0x252831 });
-    // 可愛粉紅腮紅
-    headB.addTriCone(0.038, 0.016, { pos: [ex * 1.46, -0.056, 0.208], rot: [Math.PI / 2, 0, 0], color: 0xf59d93 });
-  });
-  // 開朗微笑嘴角與亮白上牙
-  headB.addTriCone(0.044, 0.022, { pos: [0, -0.102, 0.218], rot: [Math.PI / 2, 0, Math.PI], color: 0xe67e75 });
-  headB.addTriCone(0.028, 0.014, { pos: [0, -0.09, 0.228], rot: [Math.PI / 2, 0, 0], color: 0xffffff });
+  // 頭頂圓潤髮旋光澤束（14 條）＋俏皮雙股弧形小呆毛（8 節）
+  for (let ci = 0; ci < 14; ci++) {
+    const a = (ci / 14) * Math.PI * 2;
+    headB.addCapsule(0.026, 0.11, 3, 6, {
+      pos: [Math.sin(a) * 0.078, 0.268, Math.cos(a) * 0.078 - 0.022],
+      rot: [Math.cos(a) * 1.38, 0, -Math.sin(a) * 1.38],
+      color: ci % 3 === 0 ? 0x353b4a : 0x252934,
+    });
+  }
+  for (let ai = 0; ai < 5; ai++) {
+    const t = ai / 4;
+    headB.addCapsule(0.016 * (1 - t * 0.52), 0.028, 3, 6, {
+      pos: [0.028 + t * 0.068, 0.285 + Math.sin(t * 2.1) * 0.075, 0.012 + t * 0.012],
+      rot: [0.1, 0, -0.35 - t * 0.85],
+      color: 0x252832,
+    });
+  }
+  for (let ai = 0; ai < 3; ai++) {
+    const t = ai / 2;
+    headB.addCapsule(0.012 * (1 - t * 0.45), 0.022, 3, 6, {
+      pos: [0.068 + t * 0.045, 0.275 + Math.sin(t * 1.8) * 0.048, -0.01],
+      rot: [-0.08, 0, -0.65 - t * 0.75],
+      color: 0x2e3340,
+    });
+  }
   totalParts += headB.partCount;
-  headGroup.add(headB.build({ name: 'StudentHead', castShadow: false, receiveShadow: true }));
+  headGroup.add(headB.build({ name: 'StudentHead', castShadow: false, receiveShadow: true, smooth: true }));
   upperBody.add(headGroup);
 
-  // --- E. 左右雙節手臂（每側 ~110 微件，共 ~220 微件：三角錐短袖＋上臂＋肘關節＋前臂＋五指小手！）---
+  // --- E. 左右雙節手臂（每側 ~118 微件，共 ~236 微件：白短袖雙針車線＋順滑上下臂＋手錶／手環＋獨立五指！）---
   const buildArticulatedArm = (side) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.265, 0.35, 0);
+    shoulder.position.set(side * 0.262, 0.35, 0);
 
-    const upperB = new PartBuilder();
-    upperB.addCyl(0.068, 0.088, 0.15, 8, { pos: [side * 0.015, -0.055, 0], rot: [0, 0, side * 0.12], color: 0xf6f9fc });
-    // 白短袖（3 環 × 10 瓣 = 30 片三角錐＋袖口滾邊）
-    sculptTubeTriCones(upperB, {
-      cx: side * 0.018, y0: -0.125, y1: 0.015,
-      rx0: 0.092, rz0: 0.086, rx1: 0.072, rz1: 0.072,
-      rings: 3, segs: 10, coneR: 0.042, coneH: 0.032,
-      colorFn: (_c, t) => (t < 0.25 ? 0xe5edf5 : 0xf8fafc),
-    });
-    // 上臂（3 環 × 8 瓣 = 24 片三角錐）＋手肘圓滑關節（12 片三角錐）
-    sculptTubeTriCones(upperB, {
-      cx: side * 0.025, y0: -0.225, y1: -0.12,
-      rx0: 0.048, rz0: 0.048, rx1: 0.054, rz1: 0.054,
-      rings: 3, segs: 8, coneR: 0.034, coneH: 0.024,
-      colorFn: () => 0xffe0cc,
-    });
-    sculptEllipsoidTriCones(upperB, {
-      cx: side * 0.025, cy: -0.23, cz: 0, rx: 0.05, ry: 0.05, rz: 0.05,
-      count: 12, coneR: 0.032, coneH: 0.022, colorFn: () => 0xfad7c0,
-    });
+    const upperB = new PartBuilder({ smooth: true });
+    // 圓潤肩頭袖帽＋微張白短袖＋袖口摺邊環＋20 針雙線車縫微件
+    upperB.addSphere(0.076, 12, 9, { pos: [side * 0.008, 0.005, 0], color: 0xf8fafc });
+    upperB.addCyl(0.072, 0.092, 0.145, 14, { pos: [side * 0.018, -0.058, 0], rot: [0, 0, side * 0.1], color: 0xf8fafc });
+    upperB.addTorus(0.09, 0.009, 6, 14, { pos: [side * 0.024, -0.126, 0], rot: [Math.PI / 2, side * 0.1, 0], color: 0xe6eef6 });
+    for (let si = 0; si < 20; si++) {
+      const a = (si / 20) * Math.PI * 2;
+      upperB.addBox(0.01, 0.004, 0.005, {
+        pos: [side * 0.023 + Math.cos(a) * 0.092, -0.114, Math.sin(a) * 0.092],
+        rot: [0, -a + Math.PI / 2, 0],
+        color: 0xd0dce8,
+      });
+    }
+    // 順滑上臂（平滑膠囊＋手肘球關節）
+    upperB.addCapsule(0.048, 0.105, 4, 12, { pos: [side * 0.025, -0.172, 0], color: 0xffe0cc });
+    upperB.addSphere(0.047, 12, 9, { pos: [side * 0.025, -0.23, 0], color: 0xfbd8c2 });
     totalParts += upperB.partCount;
-    shoulder.add(upperB.build({ name: side < 0 ? 'LeftUpperArm' : 'RightUpperArm', castShadow: false, receiveShadow: true }));
+    shoulder.add(upperB.build({ name: side < 0 ? 'LeftUpperArm' : 'RightUpperArm', castShadow: false, receiveShadow: true, smooth: true }));
 
     const elbow = new THREE.Group();
     elbow.position.set(side * 0.025, -0.23, 0);
-    const lowerB = new PartBuilder();
-    // 前臂（3 環 × 8 瓣 = 24 片三角錐）
-    sculptTubeTriCones(lowerB, {
-      y0: -0.145, y1: 0, rx0: 0.041, rz0: 0.041, rx1: 0.047, rz1: 0.047,
-      rings: 3, segs: 8, coneR: 0.032, coneH: 0.022,
-      colorFn: () => 0xffe0cc,
-    });
-    // 雕塑小手掌（14 片三角錐）＋5 根微縮手指與大拇指
-    sculptEllipsoidTriCones(lowerB, {
-      cx: 0, cy: -0.168, cz: 0.008, rx: 0.048, ry: 0.052, rz: 0.042,
-      count: 14, coneR: 0.028, coneH: 0.02, colorFn: () => 0xffd9c0,
-    });
-    lowerB.addTriCone(0.015, 0.044, { pos: [-side * 0.036, -0.158, 0.028], rot: [0.35, 0, side * 0.5], color: 0xffd7bd });
-    for (let fi = 0; fi < 4; fi++) {
-      lowerB.addTriCone(0.011, 0.038, {
-        pos: [(fi - 1.5) * 0.018, -0.212, 0.012],
-        rot: [Math.PI, 0, 0],
-        color: 0xffd7bd,
+    const lowerB = new PartBuilder({ smooth: true });
+    // 順滑前臂與圓潤手腕
+    lowerB.addCyl(0.045, 0.038, 0.142, 12, { pos: [0, -0.072, 0], color: 0xffe0cc });
+    lowerB.addSphere(0.038, 10, 8, { pos: [0, -0.142, 0], color: 0xffd9c0 });
+
+    if (side < 0) {
+      // 左手腕迷你校園運動手錶（14 節錶帶＋銀金屬錶框＋白錶面＋4 刻度＋時分針＋側鈕 = 24 微件）
+      for (let wi = 0; wi < 14; wi++) {
+        const a = (wi / 14) * Math.PI * 2;
+        lowerB.addBox(0.011, 0.024, 0.008, {
+          pos: [Math.cos(a) * 0.043, -0.122, Math.sin(a) * 0.043],
+          rot: [0, -a + Math.PI / 2, 0],
+          color: wi % 2 === 0 ? 0x2563eb : 0x1d4ed8,
+        });
+      }
+      lowerB.addCyl(0.024, 0.024, 0.012, 12, { pos: [-0.046, -0.122, 0], rot: [0, 0, Math.PI / 2], color: 0x94a3b8, bucket: 'metal' });
+      lowerB.addTorus(0.024, 0.004, 5, 12, { pos: [-0.052, -0.122, 0], rot: [0, Math.PI / 2, 0], color: 0xe2e8f0, bucket: 'metal' });
+      lowerB.addCyl(0.019, 0.019, 0.004, 12, { pos: [-0.053, -0.122, 0], rot: [0, 0, Math.PI / 2], color: 0xffffff });
+      [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].forEach((ma) => {
+        lowerB.addBox(0.003, 0.004, 0.004, {
+          pos: [-0.055, -0.122 + Math.cos(ma) * 0.014, Math.sin(ma) * 0.014],
+          color: 0x1e293b,
+        });
       });
+      lowerB.addBox(0.003, 0.012, 0.0025, { pos: [-0.056, -0.118, 0.003], rot: [0.45, 0, 0], color: 0x0f172a });
+      lowerB.addBox(0.003, 0.009, 0.0025, { pos: [-0.056, -0.122, -0.004], rot: [-1.1, 0, 0], color: 0xef4444 });
+      lowerB.addCyl(0.004, 0.004, 0.008, 6, { pos: [-0.048, -0.122, 0.026], rot: [Math.PI / 2, 0, 0], color: 0xe2e8f0, bucket: 'metal' });
+    } else {
+      // 右手腕多彩編織校園友誼手環（16 顆圓珠）
+      const beadCols = [0x10b981, 0xfacc15, 0x38bdf8, 0xf472b6];
+      for (let bi = 0; bi < 16; bi++) {
+        const a = (bi / 16) * Math.PI * 2;
+        lowerB.addSphere(0.0075, 6, 5, {
+          pos: [Math.cos(a) * 0.043, -0.122, Math.sin(a) * 0.043],
+          color: beadCols[bi % beadCols.length],
+        });
+      }
     }
+
+    // 圓潤小手掌＋大拇指＋4 根多關節立體手指（每根含近指節＋指關節球＋遠指節＋圓潤指尖＋指甲微件 = 28 微件！）
+    lowerB.addSphere(0.044, 12, 9, { pos: [0, -0.168, 0.005], scale: [1.04, 1.08, 0.72], color: 0xffd9c0 });
+    // 大拇指（4 微件）
+    lowerB.addCapsule(0.011, 0.02, 3, 6, { pos: [-side * 0.034, -0.158, 0.02], rot: [0.35, 0, side * 0.55], color: 0xffd7bd });
+    lowerB.addSphere(0.01, 6, 5, { pos: [-side * 0.044, -0.172, 0.028], color: 0xfad2b8 });
+    lowerB.addCapsule(0.0095, 0.016, 3, 6, { pos: [-side * 0.046, -0.186, 0.032], rot: [0.22, 0, side * 0.2], color: 0xffd7bd });
+    lowerB.addSphere(0.0075, 6, 5, { pos: [-side * 0.047, -0.197, 0.036], color: 0xffe8da });
+    // 4 根手指（食／中／無名／小指，各 5 微件）
+    const fingerSpecs = [
+      { ox: -0.024, len: 0.022, r: 0.0095 },
+      { ox: -0.008, len: 0.026, r: 0.01 },
+      { ox: 0.009, len: 0.024, r: 0.0095 },
+      { ox: 0.024, len: 0.019, r: 0.0085 },
+    ];
+    fingerSpecs.forEach(({ ox, len, r }) => {
+      const fx = ox * -side;
+      lowerB.addCapsule(r, len, 3, 6, { pos: [fx, -0.205, 0.008], rot: [0.12, 0, 0], color: 0xffd7bd });
+      lowerB.addSphere(r * 0.95, 6, 5, { pos: [fx, -0.22 - len * 0.25, 0.011], color: 0xfad2b8 });
+      lowerB.addCapsule(r * 0.88, len * 0.78, 3, 6, { pos: [fx, -0.232 - len * 0.45, 0.015], rot: [0.28, 0, 0], color: 0xffd7bd });
+      lowerB.addSphere(r * 0.8, 6, 5, { pos: [fx, -0.244 - len * 0.62, 0.02], color: 0xffdec9 });
+      lowerB.addBox(r * 1.1, r * 0.9, 0.003, { pos: [fx, -0.244 - len * 0.58, 0.024], color: 0xfff0e6 });
+    });
+
     totalParts += lowerB.partCount;
-    elbow.add(lowerB.build({ name: side < 0 ? 'LeftForearm' : 'RightForearm', castShadow: false, receiveShadow: true }));
+    elbow.add(lowerB.build({ name: side < 0 ? 'LeftForearm' : 'RightForearm', castShadow: false, receiveShadow: true, smooth: true }));
     shoulder.add(elbow);
 
     return { shoulder, elbow };
@@ -1889,64 +2091,112 @@ export function createBoyStudentCharacter({ scale = 1.0 } = {}) {
   const rightArm = buildArticulatedArm(1);
   upperBody.add(leftArm.shoulder, rightArm.shoulder);
 
-  // --- F. 左右雙節雙腿與運動鞋（每側 ~140 微件，共 ~280 微件：短褲管＋大腿＋膝蓋＋小腿＋羅紋校襪＋多微件學生鞋！）---
+  // --- F. 左右雙節雙腿、羅紋校襪與精細運動鞋（每側 ~160 微件，共 ~320 微件！）---
   const buildArticulatedLeg = (side) => {
     const hip = new THREE.Group();
     hip.position.set(side * 0.12, 0.46, 0);
 
-    const thighB = new PartBuilder();
-    // 藍短褲管（3 環 × 10 瓣 = 30 片三角錐）
-    sculptTubeTriCones(thighB, {
-      y0: -0.12, y1: 0.01, rx0: 0.104, rz0: 0.104, rx1: 0.095, rz1: 0.095,
-      rings: 3, segs: 10, coneR: 0.046, coneH: 0.034,
-      colorFn: (_c, t) => (t < 0.25 ? 0x2a5eb5 : 0x3672cf),
-    });
-    // 大腿（3 環 × 8 瓣 = 24 片三角錐）＋圓潤膝關節（14 片三角錐）
-    sculptTubeTriCones(thighB, {
-      y0: -0.215, y1: -0.115, rx0: 0.056, rz0: 0.056, rx1: 0.064, rz1: 0.064,
-      rings: 3, segs: 8, coneR: 0.038, coneH: 0.026,
-      colorFn: () => 0xffe0cc,
-    });
-    sculptEllipsoidTriCones(thighB, {
-      cx: 0, cy: -0.22, cz: 0.006, rx: 0.058, ry: 0.055, rz: 0.058,
-      count: 14, coneR: 0.034, coneH: 0.024, colorFn: () => 0xfad7c0,
-    });
+    const thighB = new PartBuilder({ smooth: true });
+    // 寶藍短褲管＋褲口摺邊環＋20 針褲腳壓線微件
+    thighB.addCyl(0.098, 0.104, 0.135, 16, { pos: [0, -0.055, 0], color: 0x3570cc });
+    thighB.addTorus(0.102, 0.009, 6, 16, { pos: [0, -0.122, 0], rot: [Math.PI / 2, 0, 0], color: 0x2a5eb5 });
+    for (let si = 0; si < 20; si++) {
+      const a = (si / 20) * Math.PI * 2;
+      thighB.addBox(0.011, 0.004, 0.005, {
+        pos: [Math.cos(a) * 0.104, -0.11, Math.sin(a) * 0.104],
+        rot: [0, -a + Math.PI / 2, 0],
+        color: 0x4c89e8,
+      });
+    }
+    // 順滑大腿＋圓潤膝關節球
+    thighB.addCyl(0.062, 0.054, 0.115, 14, { pos: [0, -0.165, 0], color: 0xffe0cc });
+    thighB.addSphere(0.054, 12, 9, { pos: [0, -0.22, 0.004], color: 0xfbd8c2 });
     totalParts += thighB.partCount;
-    hip.add(thighB.build({ name: side < 0 ? 'LeftThigh' : 'RightThigh', castShadow: false, receiveShadow: true }));
+    hip.add(thighB.build({ name: side < 0 ? 'LeftThigh' : 'RightThigh', castShadow: false, receiveShadow: true, smooth: true }));
 
     const knee = new THREE.Group();
     knee.position.set(0, -0.22, 0);
-    const shinB = new PartBuilder();
-    // 小腿（3 環 × 8 瓣 = 24 片三角錐）
-    sculptTubeTriCones(shinB, {
-      y0: -0.088, y1: 0, rx0: 0.05, rz0: 0.05, rx1: 0.055, rz1: 0.055,
-      rings: 3, segs: 8, coneR: 0.034, coneH: 0.024,
-      colorFn: () => 0xffe0cc,
-    });
-    // 羅紋白短襪（3 環 × 8 瓣 = 24 片三角錐）
-    sculptTubeTriCones(shinB, {
-      y0: -0.165, y1: -0.082, rx0: 0.054, rz0: 0.054, rx1: 0.058, rz1: 0.058,
-      rings: 3, segs: 8, coneR: 0.034, coneH: 0.024,
-      colorFn: (_c, t) => (t > 0.75 ? 0xe2e8f0 : 0xf8fafc),
-    });
-    // 雕塑圓潤學生運動鞋（32 微件：鞋面曲面、圓鞋頭、護踝、鞋舌、4 條交叉鞋帶、白中底飾條、防滑鞋底齒紋）
-    shinB.addBox(0.118, 0.072, 0.17, { pos: [0, -0.194, 0.034], color: 0x262932 });
-    sculptEllipsoidTriCones(shinB, {
-      cx: 0, cy: -0.195, cz: 0.095, rx: 0.068, ry: 0.052, rz: 0.085,
-      count: 20, coneR: 0.034, coneH: 0.024, yMin: -0.35, yMax: 1.0,
-      colorFn: () => 0x282c36,
-    });
-    shinB.addBox(0.132, 0.016, 0.222, { pos: [0, -0.228, 0.048], color: 0xe2e8f0 }); // 運動鞋白中底條
-    shinB.addBox(0.134, 0.02, 0.226, { pos: [0, -0.242, 0.048], color: 0x16181e }); // 橡膠外底
-    for (let ti = 0; ti < 4; ti++) {
-      shinB.addTriCone(0.026, 0.016, { pos: [0, -0.252, -0.03 + ti * 0.05], rot: [Math.PI, 0, 0], color: 0x0f1116 }); // 鞋底防滑紋
+    const shinB = new PartBuilder({ smooth: true });
+    // 順滑小腿
+    shinB.addCyl(0.053, 0.047, 0.092, 14, { pos: [0, -0.046, 0], color: 0xffe0cc });
+    // 羅紋白短校襪（襪身＋反摺襪口環＋雙條藍綠校紋＋16 條立體針織直紋羅紋！）
+    shinB.addCyl(0.052, 0.049, 0.09, 14, { pos: [0, -0.128, 0], color: 0xf8fafc });
+    shinB.addTorus(0.052, 0.0085, 6, 14, { pos: [0, -0.085, 0], rot: [Math.PI / 2, 0, 0], color: 0xffffff });
+    shinB.addTorus(0.053, 0.0045, 5, 14, { pos: [0, -0.098, 0], rot: [Math.PI / 2, 0, 0], color: 0x3b82f6 });
+    shinB.addTorus(0.053, 0.004, 5, 14, { pos: [0, -0.109, 0], rot: [Math.PI / 2, 0, 0], color: 0x10b981 });
+    for (let ri = 0; ri < 16; ri++) {
+      const a = (ri / 16) * Math.PI * 2;
+      shinB.addCapsule(0.0038, 0.068, 3, 5, {
+        pos: [Math.cos(a) * 0.052, -0.132, Math.sin(a) * 0.052],
+        color: ri % 2 === 0 ? 0xffffff : 0xe8eff6,
+      });
     }
-    shinB.addTriCone(0.042, 0.048, { pos: [0, -0.148, 0.066], rot: [-0.35, 0, 0], color: 0x1e2129 }); // 鞋舌
-    [0.082, 0.096, 0.11, 0.124].forEach((lz, li) => {
-      shinB.addBox(0.076, 0.011, 0.013, { pos: [0, -0.152 - li * 0.006, lz], rot: [0, li % 2 ? -0.3 : 0.3, 0], color: 0x64748b });
+
+    // 超精細學生運動鞋（~95 微件／隻：流線鞋身、圓潤鞋頭、護踝軟圈、後跟護片與拉環、鞋舌、
+    // 側翼裝飾條、10 顆金屬鞋帶孔、6 條交叉鞋帶＋蝴蝶結＋鞋帶頭、緩震白中底、24 顆橡膠鞋底防滑齒！）
+    shinB.addBox(0.114, 0.068, 0.165, { pos: [0, -0.194, 0.032], color: 0x262934 });
+    shinB.addSphere(0.062, 14, 10, { pos: [0, -0.198, 0.11], scale: [0.96, 0.72, 1.06], color: 0x2a2e3b });
+    shinB.addSphere(0.056, 12, 8, { pos: [0, -0.192, -0.038], scale: [1.02, 0.85, 0.78], color: 0x22252f });
+    // 加厚軟墊護踝圈＋後跟穩定片＋後跟提鞋環
+    shinB.addTorus(0.054, 0.013, 6, 14, { pos: [0, -0.16, 0.005], rot: [Math.PI / 2 - 0.15, 0, 0], color: 0x333846 });
+    shinB.addCyl(0.058, 0.06, 0.044, 12, { pos: [0, -0.202, -0.04], scale: [1, 1, 0.7], color: 0x1b1e26 });
+    shinB.addTorus(0.012, 0.0035, 5, 10, { pos: [0, -0.154, -0.058], rot: [0.4, 0, 0], color: 0x38bdf8 });
+    // 加厚立體鞋舌＋鞋舌小標
+    shinB.addCapsule(0.032, 0.038, 3, 8, { pos: [0, -0.158, 0.062], rot: [-0.46, 0, 0], scale: [1.1, 1, 0.45], color: 0x1e222c });
+    shinB.addBox(0.03, 0.014, 0.008, { pos: [0, -0.144, 0.056], rot: [-0.46, 0, 0], color: 0xf8fafc });
+    // 兩側流線運動裝飾條（每側 3 條 = 6 微件）
+    [-1, 1].forEach((sx) => {
+      for (let st = 0; st < 3; st++) {
+        shinB.addBox(0.007, 0.034, 0.014, {
+          pos: [sx * 0.058, -0.196, 0.008 + st * 0.028],
+          rot: [0.35, 0, 0],
+          color: st === 1 ? 0x38bdf8 : 0xe2e8f0,
+        });
+      }
     });
+    // 10 顆金屬鞋帶孔（每側 5 顆）＋6 條交叉立體鞋帶＋頂部蝴蝶結與垂墜鞋帶頭
+    for (let ei = 0; ei < 5; ei++) {
+      const ez = 0.068 + ei * 0.016;
+      const ey = -0.156 - ei * 0.0075;
+      [-0.034, 0.034].forEach((ex) => {
+        shinB.addTorus(0.0055, 0.0018, 4, 8, {
+          pos: [ex, ey, ez],
+          rot: [Math.PI / 2 - 0.35, 0, 0],
+          color: 0xdbe5ef,
+          bucket: 'metal',
+        });
+      });
+    }
+    for (let li = 0; li < 6; li++) {
+      const lz = 0.072 + (li >> 1) * 0.024 + (li % 2) * 0.006;
+      const ly = -0.153 - (li >> 1) * 0.011;
+      shinB.addCapsule(0.0042, 0.064, 3, 5, {
+        pos: [0, ly, lz],
+        rot: [0, li % 2 ? -0.34 : 0.34, Math.PI / 2],
+        color: 0xf1f5f9,
+      });
+    }
+    // 鞋帶蝴蝶結（結心＋雙耳環＋雙鞋帶頭）
+    shinB.addSphere(0.009, 6, 5, { pos: [0, -0.146, 0.066], color: 0xf8fafc });
+    [-0.022, 0.022].forEach((bx) => {
+      shinB.addTorus(0.015, 0.004, 5, 10, { pos: [bx, -0.144, 0.066], rot: [0.4, bx > 0 ? -0.4 : 0.4, 0], color: 0xf8fafc });
+      shinB.addCapsule(0.0036, 0.024, 3, 5, { pos: [bx * 0.85, -0.158, 0.074], rot: [0.3, 0, bx > 0 ? -0.4 : 0.4], color: 0xe2e8f0 });
+    });
+    // 緩震白中底＋鞋頭防撞白膠邊＋橡膠外底＋24 顆獨立立體防滑抓地齒紋（6 排 × 4 顆）
+    shinB.addBox(0.128, 0.018, 0.228, { pos: [0, -0.227, 0.048], color: 0xf1f5f9 });
+    shinB.addSphere(0.064, 10, 6, { pos: [0, -0.222, 0.148], scale: [1.0, 0.34, 0.56], color: 0xf1f5f9 });
+    shinB.addBox(0.132, 0.018, 0.232, { pos: [0, -0.242, 0.048], color: 0x16181f });
+    for (let tr = 0; tr < 6; tr++) {
+      for (let tc = 0; tc < 4; tc++) {
+        shinB.addBox(0.022, 0.008, 0.022, {
+          pos: [-0.042 + tc * 0.028, -0.253, -0.045 + tr * 0.036],
+          color: (tr + tc) % 2 === 0 ? 0x0f1116 : 0x1f2430,
+        });
+      }
+    }
+
     totalParts += shinB.partCount;
-    knee.add(shinB.build({ name: side < 0 ? 'LeftShinFoot' : 'RightShinFoot', castShadow: false, receiveShadow: true }));
+    knee.add(shinB.build({ name: side < 0 ? 'LeftShinFoot' : 'RightShinFoot', castShadow: false, receiveShadow: true, smooth: true }));
     hip.add(knee);
 
     return { hip, knee };

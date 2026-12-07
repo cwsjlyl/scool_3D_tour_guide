@@ -1097,9 +1097,9 @@ export class CampusUIController {
     const toPx = (wx) => ((wx - minX) / (maxX - minX)) * (w - 12) + 6;
     const toPy = (wz) => ((wz - minZ) / (maxZ - minZ)) * (h - 12) + 6;
 
-    // 1. 繪製主走廊與當層用室輪廓
+    // 1. 繪製加闊主走廊與當層用室輪廓
     ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
-    ctx.fillRect(toPx(-15), toPy(-0.2), toPx(18.5) - toPx(-15), toPy(1.65) - toPy(-0.2));
+    ctx.fillRect(toPx(-15), toPy(-2.0), toPx(18.5) - toPx(-15), toPy(1.68) - toPy(-2.0));
 
     const floorRooms = this.campusData.rooms.filter((r) => r.floorId === floorId);
     for (const room of floorRooms) {
@@ -1126,8 +1126,8 @@ export class CampusUIController {
     // 2. 繪製左右樓梯綠色標記（ST 2 與 ST 1）
     const stairs =
       floorId === 'ROOF'
-        ? [[-11.4, 0.4], [13.5, 0.5]]
-        : [[-13.67, -0.55], [16.55, -0.3]];
+        ? [[-11.4, -0.25], [13.5, -0.15]]
+        : [[-13.67, -0.45], [16.55, -0.25]];
     ctx.fillStyle = '#10b981';
     for (const [sx, sz] of stairs) {
       ctx.beginPath();

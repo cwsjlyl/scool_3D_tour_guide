@@ -109,6 +109,22 @@ class CampusAssetsPool {
           flatShading: true,
         });
         break;
+      case 'solid_smooth':
+        mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.58,
+          metalness: 0.04,
+          flatShading: false,
+        });
+        break;
+      case 'metal_smooth':
+        mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.28,
+          metalness: 0.68,
+          flatShading: false,
+        });
+        break;
       case 'solid':
       default:
         mat = new THREE.MeshStandardMaterial({
