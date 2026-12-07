@@ -23,7 +23,8 @@ scool_3D_tour_guide/
 │   └── campusData.json      # 全部樓層、用室座標、文字介紹、相片路徑與小遊戲網址
 ├── js/
 │   ├── main.js              # 應用程式入口、狀態管理、URL Hash 路由與生命週期控制
-│   ├── scene.js             # Three.js 3D 場景、光影管線、分層動畫與預留 GLB 接口
+│   ├── models.js            # 【核心】高細節低多邊形 3D 組件工廠（多組件拼裝 + Geometry Merging + InstancedMesh）
+│   ├── scene.js             # Three.js 3D 場景組裝、2048 軟陰影管線、分層動畫與預留 GLB 接口
 │   └── ui.js                # 樓層切換、用室卡片、相片畫廊、搜尋清單與小遊戲播放器
 └── assets/
     ├── photos/              # 校園實景 WebP 相片、校徽與 OG 封面圖（含操作說明）

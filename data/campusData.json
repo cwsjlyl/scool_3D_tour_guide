@@ -147,7 +147,9 @@
       "highlights": ["校園迎賓大堂", "訪客登記及詢問", "校舍外觀地標"],
       "photos": [
         { "url": "assets/photos/gf-main-entrance.webp", "caption": "正門及詢問處實景" },
-        { "url": "assets/photos/campus-exterior.webp", "caption": "彩雲聖若瑟小學校舍全景" }
+        { "url": "assets/photos/campus-exterior-3.webp", "caption": "彩雲聖若瑟小學正門及雙語校名立面" },
+        { "url": "assets/photos/campus-exterior-2.webp", "caption": "主校舍正面與東翼立面全景" },
+        { "url": "assets/photos/campus-exterior.webp", "caption": "校舍與戶外籃球場鳥瞰" }
       ],
       "game": null
     },
