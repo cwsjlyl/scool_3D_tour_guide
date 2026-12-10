@@ -60,7 +60,7 @@
       "height": 2.3,
       "accentColor": "#4ea898",
       "corridorPhoto": "assets/photos/corridor-5f.webp",
-      "summary": "設有 3A–3C、4B–4C 及 5A–5B 課室，匯聚 3D 海洋探索館及四年級科學小遊戲。",
+      "summary": "設有 3A–3C、4B–4C 及 5A–5B 課室，匯聚 3A 海洋探索館、3B 英文互動、3C 闖關及四年級科學小遊戲。",
       "camera": {
         "position": [6.5, 32.2, 23.5],
         "target": [2.0, 13.1, -0.6]
@@ -691,17 +691,23 @@
       "name": "506 課室（3C）",
       "category": "classroom",
       "categoryLabel": "標準課室",
-      "featuredInOverview": false,
+      "featuredInOverview": true,
       "color": "#69be9e",
       "floorColor": "#5c7ca8",
       "bounds": { "x": -12.34, "z": 3.9, "w": 5.15, "d": 4.4 },
-      "description": "三年級 3C 班課室，明亮開揚的學習環境配以草綠色協作課桌椅與電子教學大屏，陪伴同學穩步提升語文與數理能力。",
-      "highlights": ["3C 班專屬課室", "高層自然採光", "電子互動課堂"],
+      "description": "三年級 3C 班課室，明亮開揚的學習環境配以草綠色協作課桌椅與電子教學大屏，並設有 3C 專屬互動闖關小遊戲，讓同學在趣味挑戰中鞏固所學。",
+      "highlights": ["3C 班專屬課室", "3C 互動闖關小遊戲", "電子互動課堂"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "寬敞明亮的標準課室" },
         { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊實景" }
       ],
-      "game": null
+      "game": {
+        "title": "3C 互動闖關小遊戲（Padlet Arcade）",
+        "subject": "學科互動遊戲",
+        "description": "進入 3C 班專屬 Padlet Arcade 互動小遊戲，考驗反應與學習成果，挑戰高分過關！",
+        "gameUrl": "https://arcade.padlet.com/game/ej9m2Nx9jd?link_shared=1",
+        "openMode": "newTab"
+      }
     },
     {
       "id": "5f-505-3b",
@@ -710,17 +716,23 @@
       "name": "505 課室（3B）",
       "category": "classroom",
       "categoryLabel": "標準課室",
-      "featuredInOverview": false,
+      "featuredInOverview": true,
       "color": "#5cb6a0",
       "floorColor": "#5c7ca8",
       "bounds": { "x": -7.02, "z": 3.9, "w": 5.15, "d": 4.4 },
-      "description": "三年級 3B 班課室，設備完善且空間通風寬敞，鼓勵同學透過分組討論與電子學習投入課堂。",
-      "highlights": ["3B 班專屬課室", "小組協作桌椅", "五樓明亮走廊"],
+      "description": "三年級 3B 班課室，設備完善且空間通風寬敞，同學可透過 ESL Pairwork 英文互動配對小遊戲進行分組對話與趣味練習。",
+      "highlights": ["3B 班專屬課室", "英文科 ESL Pairwork 互動遊戲", "小組協作桌椅"],
       "photos": [
         { "url": "assets/photos/classroom-standard.webp", "caption": "標準課室實景" },
         { "url": "assets/photos/corridor-5f.webp", "caption": "五樓校舍走廊實景" }
       ],
-      "game": null
+      "game": {
+        "title": "英文科互動配對挑戰（ESL Pairwork）",
+        "subject": "小學英文科",
+        "description": "透過趣味英文配對與雙人互動練習，提升三年級同學的英語會話與詞彙運用能力！",
+        "gameUrl": "https://sites.google.com/view/esl-pairwork-educational-app-d/full-page-embed?pli=1&authuser=0",
+        "openMode": "newTab"
+      }
     },
     {
       "id": "5f-504-3a",

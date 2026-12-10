@@ -447,7 +447,7 @@ export class CampusUIController {
       this.el.btnLaunchGameNewTab.href = room.game.gameUrl;
       if (this.el.btnLaunchGameText) {
         this.el.btnLaunchGameText.textContent =
-          room.game.openMode === 'newTab' ? '前往科學小遊戲（新分頁開啟）' : '進入學科小遊戲挑戰';
+          room.game.openMode === 'newTab' ? '前往學科小遊戲（新分頁開啟）' : '進入學科小遊戲挑戰';
       }
     } else {
       this.el.roomGameCard.classList.add('hidden');
@@ -1046,8 +1046,9 @@ export class CampusUIController {
     this.el.walkQuestChip.classList.remove('hidden');
 
     if (!nextRoom) {
+      const total = this.stampRooms.length;
       this.el.walkQuestChip.classList.add('complete');
-      this.el.walkQuestText.textContent = '🏆 已集齊 8/8 印章・彩雲小小校園大使！';
+      this.el.walkQuestText.textContent = `🏆 已集齊 ${total}/${total} 印章・彩雲小小校園大使！`;
     } else {
       this.el.walkQuestChip.classList.remove('complete');
       const floor = this.campusData.floors.find((f) => f.id === nextRoom.floorId);
